@@ -296,9 +296,17 @@ def search(query: str, limit: int = 30) -> dict[str, Any]:
     query = (query or "").strip()
     if len(query) < 2:
         return {"ok": True, "query": query, "movies": [], "series": []}
+    # Wily-дің /v1/catalog/search/grouped эндпоинті GET (query string) күтеді, POST емес.
     st, data = None, None
-    for body in ({"query": query, "limit": limit}, {"q": query, "limit": limit}, {"query": query}):
-        st, data = _api("POST", "/v1/catalog/search/grouped", body)
+    for params in (
+        {"query": query, "limit": limit},
+        {"q": query, "limit": limit},
+        {"search": query, "limit": limit},
+        {"term": query},
+        {"query": query},
+    ):
+        qs = urllib.parse.urlencode(params)
+        st, data = _api("GET", f"/v1/catalog/search/grouped?{qs}")
         if st == 200:
             break
     if st != 200:
