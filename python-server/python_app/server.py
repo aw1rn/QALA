@@ -121,12 +121,28 @@ def _qk_bbox(pts: list[list[float]]) -> tuple[float, float, float, float]:
     return (min(lats), min(lngs), max(lats), max(lngs))
 
 
+_QK_EMPTY_STORE: dict[str, Any] = {
+    "areas": [], "waterways": [], "roads": [], "buildings": [], "places": [],
+    "signs": [], "addresses": [],
+    "stats": {"totalElements": 0, "buildings": 0, "roads": 0, "places": 0, "signs": 0, "addresses": 0, "isReady": False},
+}
+
+
 def get_qalakarta_store() -> dict[str, Any]:
+    """QalaKarta.zip хранит толық OSM үзіндісін (Астана) — оны JSON ретінде жүктеу
+    және өңдеу жадыны ~450 МБ+ дейін алады (тексерілді). Render-дің тегін
+    жоспарында (512 МБ) бұл жалғыз өзі жады жеткіліксіздігіне (OOM) және
+    процестің үнемі қайта іске қосылуына әкеледі — сервердің БАРЛЫҚ қалған
+    бөліктерін де тоқтатады. Сондықтан бұл ауыр жүктеу әдепкімен ӨШІРУЛІ:
+    іске қосу үшін QALA_ENABLE_QALAKARTA=1 қойыңыз (көбірек жады бар хостта)."""
     global _QK_STORE_CACHE
     if _QK_STORE_CACHE is not None:
         return _QK_STORE_CACHE
     with _QK_STORE_LOCK:
         if _QK_STORE_CACHE is not None:
+            return _QK_STORE_CACHE
+        if os.environ.get("QALA_ENABLE_QALAKARTA") != "1":
+            _QK_STORE_CACHE = _QK_EMPTY_STORE
             return _QK_STORE_CACHE
         zip_path = ROOT_DIR / "python_app" / "assets" / "QalaKarta.zip"
         areas: list[dict[str, Any]] = []
