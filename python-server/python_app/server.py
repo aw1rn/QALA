@@ -1135,6 +1135,7 @@ class QalaPythonHandler(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self) -> None:
         self.send_response(HTTPStatus.NO_CONTENT)
+        _send_cors_headers(self)
         self.end_headers()
 
     def _legacy_GET(self) -> None:
@@ -3579,6 +3580,23 @@ def _pay_checkout(self: "QalaPythonHandler", method: str, path: str) -> None:
             conn.close()
 
 
+def _send_cors_headers(self: "QalaPythonHandler") -> None:
+    """Разрешает сайту на другом адресе (например, GitHub Pages) обращаться к
+    этому API. Сервер изначально обслуживал фронтенд и API с одного и того же
+    источника, поэтому CORS тут не было вообще; добавлено отдельно для
+    кросс-доменного развёртывания (сайт на Pages, этот сервер — на Render)."""
+    origin = self.headers.get("Origin")
+    self.send_header("Access-Control-Allow-Origin", origin or "*")
+    if origin:
+        self.send_header("Vary", "Origin")
+    self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+    self.send_header(
+        "Access-Control-Allow-Headers",
+        self.headers.get("Access-Control-Request-Headers") or "Content-Type, Authorization",
+    )
+    self.send_header("Access-Control-Max-Age", "86400")
+
+
 def _send_json(self: "QalaPythonHandler", status: int, payload: Any) -> None:
     body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     gz = len(body) > 1400 and "gzip" in (self.headers.get("Accept-Encoding") or "")
@@ -3592,6 +3610,7 @@ def _send_json(self: "QalaPythonHandler", status: int, payload: Any) -> None:
         self.send_header("Vary", "Accept-Encoding")
     self.send_header("Cache-Control", "no-store")
     self.send_header("X-Content-Type-Options", "nosniff")
+    _send_cors_headers(self)
     for k, v in getattr(self, "_extra_headers", []):
         self.send_header(k, v)
     self.end_headers()
