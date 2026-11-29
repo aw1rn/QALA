@@ -1,5 +1,8 @@
-# Сервер QALA на Render (https://render.com): New → Blueprint → выбрать этот репозиторий.
+# Серверы QALA на Render (https://render.com): New → Blueprint → выбрать этот репозиторий.
+# Если сервис "qala" уже создан раньше — после пуша этого файла откройте его Blueprint
+# в Render и нажмите "Manual Sync", чтобы Render создал второй, новый сервис "qala-python".
 services:
+  # Старый сервер (Node/Express, src/server.ts) — отдаёт текущий сайт на Pages.
   - type: web
     name: qala
     runtime: node
@@ -13,4 +16,35 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: TOMTOM_API_KEY
+        sync: false
+
+  # Новый сервер (чистый Python, без зависимостей) из QALA-Windows.zip — обслуживает
+  # более новую версию интерфейса (prebuilt-dist/): админку, Qala Pay, вход через
+  # Telegram, Qala AI, карту. Независим от сервиса "qala" выше; можно включить один
+  # или оба сразу, они слушают разные URL.
+  - type: web
+    name: qala-python
+    runtime: python
+    plan: free
+    buildCommand: echo "python_app использует только стандартную библиотеку — ставить нечего"
+    startCommand: python python-server/python_app/server.py
+    healthCheckPath: /api/sys/meta
+    envVars:
+      - key: HOST
+        value: "0.0.0.0"
+      - key: QALA_ENV
+        value: "production"
+      - key: QALA_ADMIN_EMAIL
+        sync: false
+      - key: QALA_ADMIN_PASSWORD
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TOMTOM_API_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
         sync: false

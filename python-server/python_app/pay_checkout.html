@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qala Pay · Оплата</title>
+<style>
+  /* Qala Pay — тестовая страница оплаты (сторона платёжного шлюза) */
+  :root {
+    --bg: #eef3f2; --card: #ffffff; --fg: #142320; --muted: #5d6f6b; --line: #d8e3e0;
+    --accent: #0f7f78; --accent-fg: #ffffff; --warn-bg: #fff4e0; --warn: #8a5300;
+    --ok: #0f7f4f; --err: #c0263b; --field: #f6faf9;
+    font-family: "Plus Jakarta Sans", "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0c1413; --card: #142120; --fg: #e8f2f0; --muted: #9db3ae; --line: #26393a;
+      --accent: #3fc1b4; --accent-fg: #062320; --warn-bg: #3a2a0c; --warn: #f3c46e; --ok: #46d39a; --err: #ff7a8c; --field: #0f1a19; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--fg); display: grid; place-items: center; padding: 24px 16px; }
+  .wrap { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 14px; }
+  .brand { display: flex; align-items: center; justify-content: space-between; }
+  .brand b { font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
+  .brand b span { color: var(--accent); }
+  .lang { display: flex; gap: 4px; }
+  .lang button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+  .lang button.on { background: var(--fg); color: var(--bg); }
+  .test { background: var(--warn-bg); color: var(--warn); border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 10px 30px -14px rgba(10, 40, 35, .25); }
+  .merchant { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .merchant small { display: block; color: var(--muted); font-size: 12px; }
+  .amount { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
+  input { width: 100%; min-width: 0; font: inherit; font-size: 16px; color: var(--fg); background: var(--field); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font-variant-numeric: tabular-nums; letter-spacing: .03em; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+  input[aria-invalid="true"] { border-color: var(--err); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pay { border: 0; border-radius: 12px; padding: 14px; background: var(--accent); color: var(--accent-fg); font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; }
+  .pay:disabled { opacity: .6; cursor: progress; }
+  .cancel { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: underline; }
+  .err { color: var(--err); font-size: 13px; font-weight: 600; min-height: 1em; }
+  .cards { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+  .cards button { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .cards code { font-family: "JetBrains Mono", ui-monospace, monospace; }
+  .result { text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .result .icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; font-weight: 800; color: #fff; }
+  .back { display: inline-block; text-decoration: none; border-radius: 12px; padding: 12px 18px; background: var(--accent); color: var(--accent-fg); font-weight: 800; }
+  .lock { font-size: 12px; color: var(--muted); text-align: center; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><b>Qala <span>Pay</span></b>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-l="kk">ҚАЗ</button><button type="button" data-l="ru">РУС</button><button type="button" data-l="en">ENG</button>
+    </div>
+  </div>
+  <div class="test" data-t="test"></div>
+
+  <form class="card" id="form" novalidate>
+    <div class="merchant">
+      <div><b>QALA</b><small data-t="desc"></small></div>
+      <div class="amount" id="amount"></div>
+    </div>
+    <label><span data-t="number"></span><input id="number" inputmode="numeric" autocomplete="cc-number" placeholder="0000 0000 0000 0000" maxlength="23"></label>
+    <div class="row">
+      <label><span data-t="exp"></span><input id="exp" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/YY" maxlength="5"></label>
+      <label><span>CVC</span><input id="cvc" inputmode="numeric" autocomplete="cc-csc" placeholder="123" maxlength="4"></label>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <button class="pay" id="pay" type="submit"></button>
+    <button class="cancel" id="cancel" type="button" data-t="cancel"></button>
+    <div class="cards"><span data-t="cards"></span><div id="cards" style="display:flex;flex-direction:column;gap:6px"></div></div>
+  </form>
+
+  <div class="card result" id="result" hidden>
+    <div class="icon" id="ricon"></div>
+    <b id="rtitle" style="font-size:20px"></b>
+    <span id="rtext" style="color:var(--muted)"></span>
+    <a class="back" id="back" href="/" data-t="back"></a>
+  </div>
+  <p class="lock" data-t="lock"></p>
+</div>
+
+<script>
+  const P = __PAYMENT_JSON__;
+  const T = {
+    ru: { test: 'Тестовый режим. Настоящие деньги не списываются — используйте тестовую карту.', desc: 'Пополнение баланса', number: 'Номер карты', exp: 'Срок (ММ/ГГ)',
+      pay: 'Оплатить', cancel: 'Отменить и вернуться', cards: 'Тестовые карты (нажмите, чтобы подставить):', back: 'Вернуться в QALA',
+      lock: 'Данные карты обрабатывает Qala Pay. QALA видит только последние 4 цифры.', okT: 'Оплата прошла', okX: 'Баланс QALA пополнен', failT: 'Оплата не прошла',
+      cancelT: 'Оплата отменена', cancelX: 'Деньги не списаны', paidT: 'Этот платёж уже оплачен', closedT: 'Платёж закрыт', closedX: 'Создайте новый платёж в QALA',
+      results: { success: 'Успешная оплата', card_declined: 'Банк отклонил карту', insufficient_funds: 'Недостаточно средств', expired_card: 'Срок карты истёк' } },
+    kk: { test: 'Тестілік режим. Нақты ақша есептен шығарылмайды — тестілік картаны қолданыңыз.', desc: 'Балансты толтыру', number: 'Карта нөмірі', exp: 'Мерзімі (АА/ЖЖ)',
+      pay: 'Төлеу', cancel: 'Бас тартып, оралу', cards: 'Тестілік карталар (қою үшін басыңыз):', back: 'QALA-ға оралу',
+      lock: 'Карта деректерін Qala Pay өңдейді. QALA тек соңғы 4 санды көреді.', okT: 'Төлем өтті', okX: 'QALA балансы толтырылды', failT: 'Төлем өтпеді',
+      cancelT: 'Төлемнен бас тартылды', cancelX: 'Ақша есептен шығарылмады', paidT: 'Бұл төлем бұрын төленген', closedT: 'Төлем жабылған', closedX: 'QALA-да жаңа төлем жасаңыз',
+      results: { success: 'Сәтті төлем', card_declined: 'Банк картаны қабылдамады', insufficient_funds: 'Қаражат жеткіліксіз', expired_card: 'Картаның мерзімі өтті' } },
+    en: { test: 'Test mode. No real money is charged — use a test card.', desc: 'Balance top-up', number: 'Card number', exp: 'Expiry (MM/YY)',
+      pay: 'Pay', cancel: 'Cancel and go back', cards: 'Test cards (tap to fill):', back: 'Back to QALA',
+      lock: 'Card details are handled by Qala Pay. QALA only sees the last 4 digits.', okT: 'Payment successful', okX: 'Your QALA balance has been topped up', failT: 'Payment failed',
+      cancelT: 'Payment canceled', cancelX: 'No money was charged', paidT: 'This payment is already paid', closedT: 'Payment closed', closedX: 'Create a new payment in QALA',
+      results: { success: 'Successful payment', card_declined: 'Card declined by bank', insufficient_funds: 'Insufficient funds', expired_card: 'Card expired' } },
+  };
+  const ERR = {
+    kk: { card_declined: 'Банк картаны қабылдамады', insufficient_funds: 'Картада қаражат жеткіліксіз', expired_card: 'Картаның мерзімі өтті', not_test_card: 'Бұл тестілік шлюз: тестілік карталардың бірін қолданыңыз', bad_card: 'Карта нөмірін, мерзімін және CVC-ні тексеріңіз', closed: 'Төлем аяқталған — жаңасын жасаңыз' },
+    en: { card_declined: 'The bank declined the card', insufficient_funds: 'Insufficient funds on the card', expired_card: 'The card has expired', not_test_card: 'This is a test gateway: use one of the test cards', bad_card: 'Check the card number, expiry and CVC', closed: 'Payment already completed — create a new one' },
+  };
+  let lang = 'ru';
+  try { const s = localStorage.getItem('qala_ui_lang'); if (s === 'kk' || s === 'en' || s === 'ru') lang = s; } catch (e) {}
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => n.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU').replace(/,/g, ' ') + ' ₸';
+  const backUrl = '/?pay=' + encodeURIComponent(P.id);
+  $('back').href = backUrl;
+
+  function render() {
+    document.documentElement.lang = lang;
+    const t = T[lang];
+    document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t[el.dataset.t]; });
+    document.querySelectorAll('.lang button').forEach((b) => b.classList.toggle('on', b.dataset.l === lang));
+    $('amount').textContent = fmt(P.amount);
+    $('pay').textContent = t.pay + ' ' + fmt(P.amount);
+    $('cards').innerHTML = '';
+    P.testCards.forEach((c) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.innerHTML = '<code></code><span></span>';
+      b.querySelector('code').textContent = c.number.replace(/(\d{4})(?=\d)/g, '$1 ');
+      b.querySelector('span').textContent = t.results[c.result] || c.result;
+      b.addEventListener('click', () => { $('number').value = b.querySelector('code').textContent; $('exp').value = '12/30'; $('cvc').value = '123'; $('err').textContent = ''; });
+      $('cards').appendChild(b);
+    });
+  }
+  document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', () => {
+    lang = b.dataset.l; try { localStorage.setItem('qala_ui_lang', lang); } catch (e) {} render();
+  }));
+
+  $('number').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 19).replace(/(\d{4})(?=\d)/g, '$1 '); });
+  $('exp').addEventListener('input', (e) => { const d = e.target.value.replace(/\D/g, '').slice(0, 4); e.target.value = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; });
+  $('cvc').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+
+  function showResult(kind, text) {
+    const t = T[lang];
+    $('form').hidden = true; $('result').hidden = false;
+    const ok = kind === 'paid';
+    $('ricon').style.background = ok ? 'var(--ok)' : kind === 'failed' ? 'var(--err)' : 'var(--muted)';
+    $('ricon').textContent = ok ? '✓' : kind === 'failed' ? '!' : '×';
+    $('rtitle').textContent = ok ? t.okT : kind === 'failed' ? t.failT : kind === 'canceled' ? t.cancelT : t.closedT;
+    $('rtext').textContent = ok ? t.okX + ' · ' + fmt(P.amount) : kind === 'canceled' ? t.cancelX : text || t.closedX;
+  }
+
+  async function send(body) {
+    const r = await fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await r.json().catch(() => ({}));
+    return { ok: r.ok, data };
+  }
+
+  $('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('err').textContent = '';
+    $('pay').disabled = true;
+    try {
+      const { ok, data } = await send({ number: $('number').value, exp: $('exp').value, cvc: $('cvc').value });
+      if (!ok) {
+        $('err').textContent = (ERR[lang] && ERR[lang][data.error]) || data.message || 'Error';
+        $('number').setAttribute('aria-invalid', 'true');
+        return;
+      }
+      const reason = data.payment && data.payment.fail_reason;
+      showResult(data.status, data.status === 'failed' ? ((ERR[lang] && ERR[lang][reason]) || data.message) : '');
+    } finally {
+      $('pay').disabled = false;
+    }
+  });
+  $('cancel').addEventListener('click', async () => {
+    const { data } = await send({ cancel: true });
+    showResult(data.status === 'paid' ? 'paid' : 'canceled');
+  });
+
+  render();
+  if (P.status === 'paid') showResult('paid');
+  else if (P.status !== 'created') showResult(P.status === 'canceled' ? 'canceled' : 'closed');
+</script>
+</body>
+</html>
