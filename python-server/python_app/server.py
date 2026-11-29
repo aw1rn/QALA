@@ -8,6 +8,21 @@ QALA — Полноценный Python-сервер (Python 3.10+, только 
 
 from __future__ import annotations
 
+import sys
+import traceback
+
+# Render (и похожие хостинги) захватывают stdout процесса как лог; если вывод
+# не построчно-буферизован (по умолчанию так и есть, когда stdout — не терминал),
+# ошибки, напечатанные через print(), могут неделями лежать во внутреннем буфере
+# Python и никогда не попасть в логи хостинга. На это ушло отдельное
+# расследование: 500-ответ воспроизводился стабильно, а строки
+# "[QALA] ... қатесі: ..." в логах Render не появлялись вообще.
+try:
+    sys.stdout.reconfigure(line_buffering=True)
+    sys.stderr.reconfigure(line_buffering=True)
+except Exception:  # noqa: BLE001 — старые Python без reconfigure
+    pass
+
 import gzip
 import ipaddress
 import json
@@ -3536,6 +3551,7 @@ def _dispatch(self: "QalaPythonHandler", method: str) -> None:
         pass
     except Exception as e:  # noqa: BLE001
         print(f"[QALA] {method} {path} қатесі: {e!r}")
+        traceback.print_exc()
         try:
             self._send_json(500, {"error": "server_error", "message": "Сервер қатесі"})
         except Exception:  # noqa: BLE001
