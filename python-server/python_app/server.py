@@ -3498,7 +3498,7 @@ def _dispatch(self: "QalaPythonHandler", method: str) -> None:
 
     user = SYSTEM.user_from(self.headers)
     try:
-        if path not in qala_system.PUBLIC_API and user is None:
+        if not qala_system.is_public(path) and user is None:
             raise HttpError(401, "auth_required", "Жүйеге кіру қажет")
         if user is not None and qala_system.is_admin_only(method, path) and user["role"] != "admin":
             raise HttpError(403, "forbidden", "Тек әкімшіге рұқсат етілген")
