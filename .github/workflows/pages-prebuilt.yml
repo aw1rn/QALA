@@ -1,0 +1,38 @@
+name: Publish a pre-built site to GitHub Pages
+
+# Публикует уже готовую сборку из prebuilt-dist/ как есть, без npm run build.
+# Нужно, когда новую версию сайта собрали не из src/ в этом репозитории (например,
+# на компьютере из более новой версии проекта), а исходников для автосборки пока нет.
+# Запускается только вручную (Actions → Publish a pre-built site to GitHub Pages →
+# Run workflow), обычный push в main по-прежнему публикует сборку из src/ через
+# pages.yml — тот workflow и prebuilt-dist/ никак не связаны между собой, и после
+# любого следующего push в main pages.yml снова пересоберёт сайт из src/, перекрыв
+# то, что опубликовал этот workflow.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp prebuilt-dist/index.html prebuilt-dist/404.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: prebuilt-dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
