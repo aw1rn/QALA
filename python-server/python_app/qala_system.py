@@ -1234,6 +1234,7 @@ PUBLIC_API = {
     "/api/sys/news",
     "/api/sys/auth/login",
     "/api/sys/auth/register",
+    "/api/sys/auth/guest",
     "/api/sys/auth/forgot",
     "/api/sys/auth/reset",
     "/api/sys/auth/telegram/start",
@@ -1384,6 +1385,19 @@ class QalaSystem:
             self.log(conn, u["id"], "auth", "Тіркелу")
             token = self.create_session(conn, u["id"])
             return ok({"token": token, "user": public_user(u)}, 201, [("Set-Cookie", self.session_cookie(token))])
+
+        # ----- Гостевой вход: без email/пароля, одноразовый аккаунт -----
+        if route == "POST /api/sys/auth/guest":
+            suffix = secrets.token_hex(6)
+            email = f"guest_{suffix}@guest.qala.kz"
+            cur = conn.execute(
+                "INSERT INTO sys_users (full_name, email, phone, district, password_hash, password_set) VALUES (?, ?, ?, ?, ?, 0)",
+                ("Қонақ · Гость", email, f"+7000{suffix[:7]}", "yesil", hash_password(secrets.token_urlsafe(24))),
+            )
+            u = conn.execute("SELECT * FROM sys_users WHERE id = ?", (cur.lastrowid,)).fetchone()
+            self.log(conn, u["id"], "auth", "Қонақ ретінде кіру")
+            token = self.create_session(conn, u["id"])
+            return ok({"token": token, "user": public_user(u), "guest": True}, 201, [("Set-Cookie", self.session_cookie(token))])
 
         if route == "POST /api/sys/auth/login":
             mail = str(body.get("email") or "").strip().lower()
