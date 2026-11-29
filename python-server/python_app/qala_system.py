@@ -387,19 +387,38 @@ def _build_view_sql(conn: sqlite3.Connection, uid: int) -> str:
     return "\n".join(parts)
 
 
+_shadow_broken = False  # noqa: PLW0603 — "qualified table names ... within triggers" тексерілгеннен кейін орнатылады
+
+
 def prepare_connection(conn: sqlite3.Connection) -> sqlite3.Connection:
     """server.get_db() шақырады: сұраныс пайдаланушысы болса, жеке кестелерді
-    TEMP VIEW арқылы «көлеңкелейді» — ескі SQL өзгеріссіз тек өз жазбаларын көреді."""
+    TEMP VIEW арқылы «көлеңкелейді» — ескі SQL өзгеріссіз тек өз жазбаларын көреді.
+
+    Кейбір SQLite нұсқаларында (мыс. Python 3.14 бумен келетін 3.53.x) TEMP VIEW
+    үстіндегі INSTEAD OF триггер денесінде негізгі кестеге жазу мүмкін емес:
+    "qualified table names are not allowed on INSERT, UPDATE, and DELETE
+    statements within triggers". Бұл — ескі бір пайдаланушылық демо-кестелер
+    үшін ғана қолданылатын үйлесімділік қабаты (profile, wallet_transactions,
+    plans және т.б.) — негізгі жүйе (sys_users, sys_pay, sys_requests) мұны
+    мүлде пайдаланбайды. Сондықтан мұндай SQLite-та дәл осы тетік ӨШІРІЛЕДІ
+    (503 немесе дерек бұзу орнына): бір рет анықталады, содан соң бұл кестелер
+    жеке пайдаланушыға бөлінбей, ортақ (ескі демо) күйінде қала береді —
+    бүкіл сервердің құлауынан гөрі жақсы таңдау."""
+    global _shadow_broken
     conn.execute("PRAGMA foreign_keys = ON")
     uid = current_user_id()
-    if uid is None:
+    if uid is None or _shadow_broken:
         return conn
     with _view_sql_lock:
         sql = _view_sql_cache.get(uid)
         if sql is None:
             sql = _build_view_sql(conn, int(uid))
             _view_sql_cache[uid] = sql
-    conn.executescript(sql)
+    try:
+        conn.executescript(sql)
+    except sqlite3.OperationalError as e:
+        _shadow_broken = True
+        print(f"[QALA Жүйе] Ескі кестелерді пайдаланушыға бөлу өшірілді (SQLite үйлесімсіздігі): {e!r}")
     return conn
 
 
