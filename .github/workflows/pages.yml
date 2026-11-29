@@ -1,8 +1,11 @@
 name: Deploy site to GitHub Pages
 
+# Собирает сайт из src/ (Vite). Запускается только вручную (Actions → Deploy site
+# to GitHub Pages → Run workflow): автопубликацию при push взял на себя
+# pages-prebuilt.yml, он публикует более новую готовую сборку из prebuilt-dist/.
+# Запустите этот workflow вручную, когда снова появятся актуальные исходники в src/
+# и сайт нужно будет собирать отсюда, а не из prebuilt-dist/.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
