@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import time
 import urllib.error
@@ -297,25 +298,33 @@ def search(query: str, limit: int = 30) -> dict[str, Any]:
     if len(query) < 2:
         return {"ok": True, "query": query, "movies": [], "series": []}
     # Wily-дің /v1/catalog/search/grouped эндпоинті GET (query string) күтеді, POST емес.
+    # Параметр атын білмейміз — бірнешеуін сынап, НАҚТЫ нәтиже бергенінде тоқтаймыз
+    # (жай 200 болса да бос болуы мүмкін).
     st, data = None, None
     for params in (
         {"query": query, "limit": limit},
         {"q": query, "limit": limit},
         {"search": query, "limit": limit},
+        {"keyword": query, "limit": limit},
         {"term": query},
-        {"query": query},
     ):
         qs = urllib.parse.urlencode(params)
-        st, data = _api("GET", f"/v1/catalog/search/grouped?{qs}")
-        if st == 200:
-            break
-    if st != 200:
-        return {"ok": False, "status": st, "error": _first(data if isinstance(data, dict) else {}, "message", "error", default="Wily: іздеу қолжетімсіз"), "movies": [], "series": []}
+        s2, d2 = _api("GET", f"/v1/catalog/search/grouped?{qs}")
+        if s2 == 200:
+            st, data = s2, d2
+            probe: list[dict] = []
+            _collect(d2, probe, set(), 1)
+            if probe:
+                break  # нақты нәтиже тапты — дұрыс параметр осы
+        elif st is None:
+            st, data = s2, d2
 
     def group(*keys: str) -> list[dict]:
+        if not isinstance(data, dict):
+            return []
         for k in keys:
-            node = data.get(k) if isinstance(data, dict) else None
-            if node is None and isinstance(data, dict) and isinstance(data.get("groups"), dict):
+            node = data.get(k)
+            if node is None and isinstance(data.get("groups"), dict):
                 node = data["groups"].get(k)
             if node:
                 out: list[dict] = []
@@ -326,11 +335,26 @@ def search(query: str, limit: int = 30) -> dict[str, Any]:
 
     movies = group("movies", "films")
     series = group("series", "shows", "tv")
-    if not movies and not series:
+    if not movies and not series and isinstance(data, dict):
         allt: list[dict] = []
         _collect(data, allt, set(), limit)
         movies = [t for t in allt if t["kind"] == "movie"]
         series = [t for t in allt if t["kind"] == "series"]
+
+    # Wily іздеуі ештеңе таппаса — бүкіл каталогтан жергілікті сүземіз (сенімдірек).
+    if not movies and not series:
+        st3, cat = _api("GET", "/v1/catalog")
+        if st3 == 200:
+            allt = []
+            _collect(cat, allt, set(), 3000)
+            tokens = [t for t in re.split(r"[^\w]+", query.lower()) if t]
+            def _match(title: str) -> bool:
+                norm = title.lower()
+                return all(tok in norm for tok in tokens) if tokens else False
+            matched = [t for t in allt if _match(str(t.get("title", "")))]
+            movies = [t for t in matched if t["kind"] == "movie"][:limit]
+            series = [t for t in matched if t["kind"] == "series"][:limit]
+
     return {"ok": True, "query": query, "movies": movies, "series": series}
 
 
