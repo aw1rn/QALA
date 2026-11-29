@@ -1,15 +1,14 @@
 name: Publish a pre-built site to GitHub Pages
 
 # Публикует уже готовую сборку из prebuilt-dist/ как есть, без npm run build.
-# Нужно, когда новую версию сайта собрали не из src/ в этом репозитории (например,
-# на компьютере из более новой версии проекта), а исходников для автосборки пока нет.
-# Запускается только вручную (Actions → Publish a pre-built site to GitHub Pages →
-# Run workflow), обычный push в main по-прежнему публикует сборку из src/ через
-# pages.yml — тот workflow и prebuilt-dist/ никак не связаны между собой, и после
-# любого следующего push в main pages.yml снова пересоберёт сайт из src/, перекрыв
-# то, что опубликовал этот workflow.
-
+# Это основной, автоматический способ публикации сайта: запускается при каждом
+# push в main (и вручную, Actions → Publish a pre-built site to GitHub Pages →
+# Run workflow). Старая сборка из src/ (pages.yml) теперь не запускается сама —
+# только вручную, когда появятся актуальные исходники и сайт снова нужно будет
+# собирать из src/, а не из prebuilt-dist/.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
