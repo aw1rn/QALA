@@ -1,6 +1,8 @@
 {
-  "name": "react-example",
-  "version": "0.0.0",
+  "name": "qala",
+  "version": "1.0.0",
+  "description": "QALA — Astana city super-app",
+  "author": "QALA",
   "type": "module",
   "scripts": {
     "build": "vite build",

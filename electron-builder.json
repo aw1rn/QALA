@@ -8,6 +8,18 @@
     "dist/**/*",
     "electron/main.cjs"
   ],
+  "extraResources": [
+    {
+      "from": "python-server",
+      "to": "python-server",
+      "filter": ["**/*", "!**/__pycache__/**", "!data/**", "!**/*.pyc"]
+    },
+    {
+      "from": "python-embed",
+      "to": "python",
+      "filter": ["**/*"]
+    }
+  ],
   "extraMetadata": {
     "main": "electron/main.cjs"
   },
