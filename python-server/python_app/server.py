@@ -3177,9 +3177,10 @@ class QalaPythonHandler(BaseHTTPRequestHandler):
             return
 
         clean = req_path.lstrip("/")
+        dist_root = DIST_DIR.resolve()  # dist — символдық сілтеме (prebuilt-dist); барлық жерде шешілген жолды қолданамыз
         candidate = (DIST_DIR / clean).resolve()
-        if not str(candidate).startswith(str(DIST_DIR.resolve())) or not candidate.is_file():
-            candidate = DIST_DIR / "index.html"
+        if not str(candidate).startswith(str(dist_root)) or not candidate.is_file():
+            candidate = (DIST_DIR / "index.html").resolve()
 
         ctype, _ = mimetypes.guess_type(str(candidate))
         ctype = ctype or "application/octet-stream"
@@ -3188,7 +3189,7 @@ class QalaPythonHandler(BaseHTTPRequestHandler):
         raw, gz, etag = _static_bytes(candidate)
 
         # Кэш: хэш атаулы /assets/* — бір жылға өзгермейді; index.html және sw.js — әрдайым тексеріледі
-        rel = candidate.relative_to(DIST_DIR).as_posix()
+        rel = candidate.relative_to(dist_root).as_posix()
         if rel.startswith("assets/"):
             cache = "public, max-age=31536000, immutable"
         elif rel in ("index.html", "sw.js", "registerSW.js", "manifest.webmanifest") or rel.startswith("workbox-"):
