@@ -14,8 +14,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="QALA" />
-    <link rel="apple-touch-icon" href="/QALA/apple-touch-icon.png" />
-    <link rel="icon" type="image/svg+xml" href="/QALA/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <meta property="og:title" content="QALA — Городской супер-сервис" />
     <meta
       property="og:description"
@@ -29,41 +29,11 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&family=Manrope:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <script>
-      // Сайт (GitHub Pages) и API-сервер (Render) — разные источники, поэтому
-      // кука сессии браузером не передаётся. Бэкенд поддерживает и
-      // Authorization: Bearer <token> — подставляем его сюда для ЛЮБОГО
-      // запроса к серверу, откуда бы он ни вызывался в коде приложения.
-      (function () {
-        var API = "https://qala-python.onrender.com/";
-        var realFetch = window.fetch;
-        window.fetch = function (input, init) {
-          try {
-            var url = typeof input === "string" ? input : input && input.url;
-            if (url && url.indexOf(API) === 0) {
-              var token = null;
-              try {
-                token = window.localStorage.getItem("qala_sys_token");
-              } catch (e) {}
-              if (token) {
-                init = init || {};
-                var headers = new Headers(init.headers || (input && input.headers) || {});
-                if (!headers.has("Authorization")) {
-                  headers.set("Authorization", "Bearer " + token);
-                }
-                init.headers = headers;
-              }
-            }
-          } catch (e) {}
-          return realFetch.call(this, input, init);
-        };
-      })();
-    </script>
-    <script type="module" crossorigin src="/QALA/assets/index-Bj2q14_2-guest.js"></script>
-    <link rel="modulepreload" crossorigin href="/QALA/assets/rolldown-runtime-pP25SEvz.js">
-    <link rel="modulepreload" crossorigin href="/QALA/assets/jsx-runtime-ChORm44H.js">
-    <link rel="stylesheet" crossorigin href="/QALA/assets/index-C2Sk5QP2.css">
-  <link rel="manifest" href="/QALA/manifest.webmanifest"></head>
+    <script type="module" crossorigin src="/assets/index-oOXKRm42.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-pP25SEvz.js">
+    <link rel="modulepreload" crossorigin href="/assets/jsx-runtime-ChORm44H.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-gEhR6ctH.css">
+  <link rel="manifest" href="/manifest.webmanifest"></head>
   <body class="text-slate-900 antialiased selection:bg-sky-500/20 selection:text-slate-950">
     <div id="root"></div>
   </body>
