@@ -1913,25 +1913,24 @@ class QalaPythonHandler(BaseHTTPRequestHandler):
                 or clean_ip in ("127.0.0.1", "::1")
                 or clean_ip.startswith(("10.", "192.168.", "172."))
             )
-            if not is_private:
-                try:
-                    req = urllib.request.Request(
-                        f"https://ipwho.is/{urllib.parse.quote(clean_ip, safe='')}",
-                        headers={"User-Agent": "QALA-Python/1.0"},
-                    )
-                    with urllib.request.urlopen(req, timeout=3.5) as resp:
-                        d = json.loads(resp.read().decode("utf-8"))
-                    if d.get("success") and isinstance(d.get("latitude"), (int, float)) and isinstance(d.get("longitude"), (int, float)):
-                        self._send_json(200, {
-                            "lat": float(d["latitude"]),
-                            "lng": float(d["longitude"]),
-                            "city": d.get("city") or "Астана",
-                            "country": d.get("country") or "Казахстан",
-                            "source": "ip",
-                        })
-                        return
-                except Exception:
-                    pass
+            # Жергілікті (EXE/APK — сервер 127.0.0.1-де) болса, ipwho.is-ке IP-СІЗ
+            # жүгінеміз — ол құрылғының нақты публичный IP-і бойынша орнын береді.
+            ip_url = "https://ipwho.is/" if is_private else f"https://ipwho.is/{urllib.parse.quote(clean_ip, safe='')}"
+            try:
+                req = urllib.request.Request(ip_url, headers={"User-Agent": "QALA-Python/1.0"})
+                with urllib.request.urlopen(req, timeout=4) as resp:
+                    d = json.loads(resp.read().decode("utf-8"))
+                if d.get("success") and isinstance(d.get("latitude"), (int, float)) and isinstance(d.get("longitude"), (int, float)):
+                    self._send_json(200, {
+                        "lat": float(d["latitude"]),
+                        "lng": float(d["longitude"]),
+                        "city": d.get("city") or "Астана",
+                        "country": d.get("country") or "Казахстан",
+                        "source": "ip",
+                    })
+                    return
+            except Exception:
+                pass
             self._send_json(200, {
                 "lat": ASTANA_CENTER[0],
                 "lng": ASTANA_CENTER[1],

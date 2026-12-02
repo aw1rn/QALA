@@ -2,7 +2,7 @@
 // Python серверін (stdlib ғана) қосымшаның ІШІНДЕ іске қосады да, терезе
 // http://127.0.0.1:<port> мекенжайын жүктейді. Карта/мекенжай деректері (QalaKarta)
 // қосулы — десктопта жады жеткілікті.
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, shell, session } = require('electron');
 const { spawn } = require('node:child_process');
 const net = require('node:net');
 const path = require('node:path');
@@ -93,6 +93,15 @@ async function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  // Геолокацияны (және медиа) рұқсат етеміз. ПК-де GPS болмаса, қосымша
+  // серверден (IP бойынша) орынды анықтайды — сол бәрібір істейді.
+  try {
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => {
+      cb(true);
+    });
+  } catch {
+    /* ignore */
+  }
   serverPort = await findFreePort();
   startPython();
   const ok = await waitForServer(40000);
