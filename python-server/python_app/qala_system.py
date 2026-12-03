@@ -1267,7 +1267,7 @@ PUBLIC_API = {
 def is_admin_only(method: str, path: str) -> bool:
     if method == "GET":
         return False
-    return path.startswith(("/api/tv/channels", "/api/tv/m3u", "/api/admin/pin")) or path in ("/api/admin/settings",)
+    return path.startswith(("/api/tv/channels", "/api/tv/m3u", "/api/admin/pin", "/api/sys/users")) or path in ("/api/admin/settings",)
 
 
 # --------------------------------------------------------------------------- #
@@ -1860,6 +1860,36 @@ class QalaSystem:
                 "byStatus": [dict(r) for r in by_status],
                 "monthly": [{"month": k, "total": monthly_rows.get(k, 0)} for k in keys],
             })
+
+        # ----- пайдаланушыларды басқару (тек әкімші) -----
+        if route == "GET /api/sys/users":
+            if not user or user["role"] != "admin":
+                raise HttpError(403, "forbidden", "Тек әкімшіге рұқсат етілген")
+            rows = conn.execute(
+                "SELECT id, full_name, email, phone, district, role, created_at FROM sys_users "
+                "ORDER BY CASE role WHEN 'admin' THEN 0 WHEN 'executor' THEN 1 ELSE 2 END, id"
+            ).fetchall()
+            return ok({"users": [dict(r) for r in rows]})
+
+        m_role = re.fullmatch(r"/api/sys/users/(\d+)/role", path)
+        if m_role and method == "POST":
+            if not user or user["role"] != "admin":
+                raise HttpError(403, "forbidden", "Тек әкімшіге рұқсат етілген")
+            uid = int(m_role.group(1))
+            new_role = str(body.get("role") or "").strip()
+            if new_role not in ("user", "admin", "executor"):
+                raise bad("role", "Жарамсыз рөл")
+            target = conn.execute("SELECT id, role FROM sys_users WHERE id = ?", (uid,)).fetchone()
+            if not target:
+                raise HttpError(404, "not_found", "Пайдаланушы табылмады")
+            # Соңғы әкімшіні рөлінен айыруға болмайды
+            if target["role"] == "admin" and new_role != "admin":
+                admins = conn.execute("SELECT COUNT(*) FROM sys_users WHERE role = 'admin'").fetchone()[0]
+                if admins <= 1:
+                    raise bad("role", "Жүйеде кемінде бір әкімші қалуы керек")
+            conn.execute("UPDATE sys_users SET role = ? WHERE id = ?", (new_role, uid))
+            conn.commit()
+            return ok({"ok": True, "id": uid, "role": new_role})
 
         # ----- districts / compare -----
         if route == "GET /api/sys/districts":
