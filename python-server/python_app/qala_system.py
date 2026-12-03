@@ -837,8 +837,29 @@ def init_system(db: SystemDB, root_dir: Path) -> None:
 # --------------------------------------------------------------------------- #
 # SMTP
 # --------------------------------------------------------------------------- #
+_GMAIL_DOMAINS = ("gmail.com", "googlemail.com")
+
+
+def _smtp_settings() -> dict:
+    """SMTP параметрлерін шешеді. Gmail үшін: SMTP_USER@gmail.com берілсе,
+    SMTP_HOST/SMTP_PORT автоматты түрде smtp.gmail.com:465 (SSL) болады —
+    пайдаланушыға тек SMTP_USER + SMTP_PASS (қолданба құпиясөзі) жеткілікті."""
+    user = (os.environ.get("SMTP_USER") or "").strip()
+    password = os.environ.get("SMTP_PASS") or ""
+    host = (os.environ.get("SMTP_HOST") or "").strip()
+    domain = user.rpartition("@")[2].lower()
+    is_gmail = domain in _GMAIL_DOMAINS
+    if not host and is_gmail:
+        host = "smtp.gmail.com"
+    port_env = os.environ.get("SMTP_PORT")
+    port = int(port_env) if port_env else 465
+    secure = (os.environ.get("SMTP_SECURE") or ("true" if port == 465 else "false")).lower() == "true"
+    return {"host": host, "port": port, "secure": secure, "user": user, "password": password}
+
+
 def smtp_configured() -> bool:
-    return bool(os.environ.get("SMTP_HOST") and os.environ.get("SMTP_USER") and os.environ.get("SMTP_PASS"))
+    s = _smtp_settings()
+    return bool(s["host"] and s["user"] and s["password"])
 
 
 class SmtpError(Exception):
@@ -866,10 +887,9 @@ def reset_email_html(name: str, code: str) -> str:
 
 
 def send_mail(to: str, subject: str, text: str, attachment: tuple[str, bytes, str] | None = None, html_body: str | None = None) -> None:
-    host = os.environ.get("SMTP_HOST", "")
-    port = int(os.environ.get("SMTP_PORT") or 465)
-    secure = (os.environ.get("SMTP_SECURE") or ("true" if port == 465 else "false")).lower() == "true"
-    user, password = os.environ.get("SMTP_USER", ""), os.environ.get("SMTP_PASS", "")
+    cfg = _smtp_settings()
+    host, port, secure = cfg["host"], cfg["port"], cfg["secure"]
+    user, password = cfg["user"], cfg["password"]
     msg = EmailMessage()
     sender = (os.environ.get("SMTP_FROM") or "").strip()
     if not sender or "you@gmail.com" in sender:  # .env.example үлгісі қалып қойса
@@ -2100,7 +2120,8 @@ class QalaSystem:
 
         # ----- report e-mail -----
         if route == "GET /api/sys/smtp/status":
-            return ok({"configured": smtp_configured(), "host": os.environ.get("SMTP_HOST"), "from": os.environ.get("SMTP_FROM") or os.environ.get("SMTP_USER")})
+            _s = _smtp_settings()
+            return ok({"configured": smtp_configured(), "host": _s["host"] or None, "from": os.environ.get("SMTP_FROM") or _s["user"] or None})
         if route == "POST /api/sys/report/email":
             to = str(body.get("to") or "").strip()
             filename = str(body.get("filename") or "")
