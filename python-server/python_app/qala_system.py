@@ -1256,6 +1256,8 @@ PUBLIC_API = {
     "/api/sys/auth/guest",
     "/api/sys/auth/forgot",
     "/api/sys/auth/reset",
+    "/api/sys/auth/email-code",
+    "/api/sys/auth/email-code/verify",
     "/api/sys/auth/telegram/start",
     "/api/sys/auth/telegram/poll",
     "/api/sys/quiz",
@@ -1267,7 +1269,7 @@ PUBLIC_API = {
 def is_admin_only(method: str, path: str) -> bool:
     if method == "GET":
         return False
-    return path.startswith(("/api/tv/channels", "/api/tv/m3u", "/api/admin/pin")) or path in ("/api/admin/settings",)
+    return path.startswith(("/api/tv/channels", "/api/tv/m3u", "/api/admin/pin", "/api/sys/users")) or path in ("/api/admin/settings",)
 
 
 # --------------------------------------------------------------------------- #
@@ -1519,6 +1521,61 @@ class QalaSystem:
             conn.execute("DELETE FROM sys_sessions WHERE user_id = ?", (u["id"],))
             self.log(conn, u["id"], "auth", "Құпиясөз қалпына келтірілді")
             return ok({"ok": True})
+
+        # ----- Email-код арқылы кіру (құпиясөзсіз) -----
+        if route == "POST /api/sys/auth/email-code":
+            mail = str(body.get("email") or "").strip().lower()
+            if not EMAIL_RE.match(mail):
+                raise bad("email", "Пошта форматы қате")
+            u = conn.execute("SELECT * FROM sys_users WHERE email = ?", (mail,)).fetchone()
+            generic = {"ok": True, "message": "Егер аккаунт тіркелген болса, кіру коды поштаға/Telegram-ға жіберілді"}
+            if not u:
+                return ok(generic)
+            code = f"{secrets.randbelow(900000) + 100000}"
+            conn.execute(
+                "INSERT OR REPLACE INTO sys_password_resets (email, code_hash, expires_at, attempts) VALUES (?, ?, datetime('now', '+15 minutes'), 0)",
+                (mail, sha256(code)),
+            )
+            conn.commit()
+            delivered = qala_telegram.send_reset_code(conn, u["id"], code)
+            smtp_error = None
+            if smtp_configured():
+                try:
+                    send_mail(
+                        mail, f"QALA — кіру коды {code} / код для входа",
+                        f"Сәлеметсіз бе, {u['full_name']}!\n\nQALA-ға кіру коды: {code}\nКод 15 минут жарамды.\n\n"
+                        f"Код для входа в QALA: {code} (действует 15 минут).\n\n"
+                        "Егер сіз сұрамасаңыз — хатты елемеңіз. Если вы не запрашивали — проигнорируйте письмо.",
+                        html_body=reset_email_html(u["full_name"], code),
+                    )
+                    delivered = True
+                except SmtpError as e:
+                    smtp_error = e
+            if delivered:
+                return ok(generic)
+            if smtp_error is not None:
+                raise HttpError(502, "smtp", str(smtp_error)) from smtp_error
+            print(f"[QALA Жүйе] {mail} үшін кіру коды: {code}")
+            if os.environ.get("QALA_ENV", "dev") != "production":
+                return ok({**generic, "devCode": code, "message": "SMTP/Telegram бапталмаған — демо-режим: код төменде"})
+            raise HttpError(503, "smtp", "Кодты жіберу арнасы жоқ: SMTP бапталмаған және Telegram байланыстырылмаған")
+
+        if route == "POST /api/sys/auth/email-code/verify":
+            mail = str(body.get("email") or "").strip().lower()
+            row = conn.execute("SELECT * FROM sys_password_resets WHERE email = ? AND expires_at > datetime('now')", (mail,)).fetchone()
+            if not row or row["attempts"] >= 5:
+                raise bad("code", "Код жарамсыз немесе мерзімі өтті")
+            if not hmac.compare_digest(sha256(str(body.get("code") or "").strip()), row["code_hash"]):
+                conn.execute("UPDATE sys_password_resets SET attempts = attempts + 1 WHERE email = ?", (mail,))
+                conn.commit()
+                raise bad("code", "Код қате")
+            u = conn.execute("SELECT * FROM sys_users WHERE email = ?", (mail,)).fetchone()
+            if not u:
+                raise bad("email", "Аккаунт табылмады")
+            conn.execute("DELETE FROM sys_password_resets WHERE email = ?", (mail,))
+            self.log(conn, u["id"], "auth", "Жүйеге кіру (email код)")
+            token = self.create_session(conn, u["id"])
+            return ok({"token": token, "user": public_user(u)}, 200, [("Set-Cookie", self.session_cookie(token))])
 
         # Төмендегі барлық маршрут — тек тіркелген пайдаланушыға
         u = self._need(user)
@@ -1860,6 +1917,35 @@ class QalaSystem:
                 "byStatus": [dict(r) for r in by_status],
                 "monthly": [{"month": k, "total": monthly_rows.get(k, 0)} for k in keys],
             })
+
+        # ----- пайдаланушыларды басқару (тек әкімші) -----
+        if route == "GET /api/sys/users":
+            if not user or user["role"] != "admin":
+                raise HttpError(403, "forbidden", "Тек әкімшіге рұқсат етілген")
+            rows = conn.execute(
+                "SELECT id, full_name, email, phone, district, role, created_at FROM sys_users "
+                "ORDER BY CASE role WHEN 'admin' THEN 0 WHEN 'executor' THEN 1 ELSE 2 END, id"
+            ).fetchall()
+            return ok({"users": [dict(r) for r in rows]})
+
+        m_role = re.fullmatch(r"/api/sys/users/(\d+)/role", path)
+        if m_role and method == "POST":
+            if not user or user["role"] != "admin":
+                raise HttpError(403, "forbidden", "Тек әкімшіге рұқсат етілген")
+            uid = int(m_role.group(1))
+            new_role = str(body.get("role") or "").strip()
+            if new_role not in ("user", "admin", "executor"):
+                raise bad("role", "Жарамсыз рөл")
+            target = conn.execute("SELECT id, role FROM sys_users WHERE id = ?", (uid,)).fetchone()
+            if not target:
+                raise HttpError(404, "not_found", "Пайдаланушы табылмады")
+            if target["role"] == "admin" and new_role != "admin":
+                admins = conn.execute("SELECT COUNT(*) FROM sys_users WHERE role = 'admin'").fetchone()[0]
+                if admins <= 1:
+                    raise bad("role", "Жүйеде кемінде бір әкімші қалуы керек")
+            conn.execute("UPDATE sys_users SET role = ? WHERE id = ?", (new_role, uid))
+            conn.commit()
+            return ok({"ok": True, "id": uid, "role": new_role})
 
         # ----- districts / compare -----
         if route == "GET /api/sys/districts":
