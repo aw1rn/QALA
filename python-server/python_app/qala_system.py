@@ -288,6 +288,16 @@ CREATE TABLE IF NOT EXISTS city_news (
   tag TEXT NOT NULL,
   published_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS sys_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor_id INTEGER,
+  actor_name TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL,
+  target TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_audit_created ON sys_audit(created_at);
 """
 
 
@@ -600,6 +610,8 @@ REQUEST_EXTRA_COLUMNS = {
     "answered_at": "TEXT",
     "rating": "INTEGER",
     "rating_comment": "TEXT NOT NULL DEFAULT ''",
+    "assigned_to": "INTEGER",
+    "assigned_name": "TEXT NOT NULL DEFAULT ''",
 }
 
 
@@ -926,6 +938,58 @@ def send_mail(to: str, subject: str, text: str, attachment: tuple[str, bytes, st
         raise SmtpError("SMTP серверіне қосылу мүмкін болмады") from e
     except smtplib.SMTPException as e:
         raise SmtpError(f"SMTP қатесі: {e}") from e
+
+
+# --------------------------------------------------------------------------- #
+# Audit log (кім нені өзгертті)
+# --------------------------------------------------------------------------- #
+def write_audit(conn: sqlite3.Connection, actor_id: int | None, actor_name: str, action: str, target: str = "", details: str = "") -> None:
+    """Әкімшілік әрекеттерді тіркейді (рөл беру, мәртебе өзгерту, тағайындау)."""
+    try:
+        conn.execute(
+            "INSERT INTO sys_audit (actor_id, actor_name, action, target, details) VALUES (?, ?, ?, ?, ?)",
+            (actor_id, (actor_name or "")[:120], action[:60], str(target)[:120], str(details)[:400]),
+        )
+    except sqlite3.Error:
+        pass
+
+
+_STATUS_LABEL = {
+    "review": {"kk": "Қаралуда", "ru": "На рассмотрении"},
+    "in_progress": {"kk": "Орындалуда", "ru": "В работе"},
+    "resolved": {"kk": "Шешілді", "ru": "Решено"},
+    "rejected": {"kk": "Қабылданбады", "ru": "Отклонено"},
+}
+
+
+def notify_status_email(conn: sqlite3.Connection, request_id: int, status: str, comment: str) -> bool:
+    """Мәртебе өзгергенде өтініш авторына email жібереді (SMTP бапталса ғана)."""
+    if not smtp_configured():
+        return False
+    row = conn.execute(
+        "SELECT r.reg_no, r.id, r.address, u.email, u.full_name FROM citizen_requests r "
+        "JOIN sys_users u ON u.id = r.user_id WHERE r.id = ?",
+        (request_id,),
+    ).fetchone()
+    if not row or not (row["email"] or "").strip():
+        return False
+    reg = row["reg_no"] or str(row["id"])
+    st = _STATUS_LABEL.get(status, {"kk": status, "ru": status})
+    subject = f"QALA — өтініш {reg}: {st['kk']} / {st['ru']}"
+    text = (
+        f"Сәлеметсіз бе, {row['full_name']}!\n\n"
+        f"Өтінішіңіздің ({reg}, {row['address']}) мәртебесі өзгерді: {st['kk']}.\n"
+        + (f"\nЖауап: {comment}\n" if comment else "")
+        + f"\n— — —\nЗдравствуйте, {row['full_name']}!\n\n"
+        f"Статус вашего обращения ({reg}, {row['address']}) изменён: {st['ru']}.\n"
+        + (f"\nОтвет: {comment}\n" if comment else "")
+        + "\nQALA Жүйе · Астана"
+    )
+    try:
+        send_mail(row["email"].strip(), subject, text)
+        return True
+    except SmtpError:
+        return False
 
 
 # --------------------------------------------------------------------------- #
@@ -1776,6 +1840,9 @@ class QalaSystem:
             if q("category") in REQUEST_CATEGORIES:
                 where.append("r.category = ?")
                 params.append(q("category"))
+            if q("assigned") == "me" and is_staff:
+                where.append("r.assigned_to = ?")
+                params.append(uid)
             text = q("q").strip()
             if text:
                 where.append("(r.reg_no LIKE ? OR r.description LIKE ? OR r.address LIKE ?)")
@@ -1824,7 +1891,7 @@ class QalaSystem:
             self.log(conn, uid, "request", f"Жаңа өтініш {rec['reg_no']}", {"category": o["category"], "district": o["district"]})
             return ok({"request": load_request(rid)}, 201)
 
-        m = re.fullmatch(r"/api/sys/requests/(\d+)(?:/(vote|rate))?", path)
+        m = re.fullmatch(r"/api/sys/requests/(\d+)(?:/(vote|rate|assign))?", path)
         if m:
             rid = int(m.group(1))
             action = m.group(2)
@@ -1869,6 +1936,27 @@ class QalaSystem:
                 )
                 return ok({"request": load_request(rid)})
 
+            if method == "POST" and action == "assign":
+                if not is_admin:
+                    raise HttpError(403, "forbidden", "Тек әкімші тағайындай алады")
+                raw = body.get("executorId")
+                if raw in (None, "", 0, "0"):
+                    conn.execute("UPDATE citizen_requests SET assigned_to = NULL, assigned_name = '' WHERE id = ?", (rid,))
+                    add_event(rid, row["status"], "Тағайындау алынып тасталды", "executor")
+                    write_audit(conn, uid, u["full_name"], "request_unassign", row["reg_no"] or str(rid), "")
+                    return ok({"request": load_request(rid)})
+                try:
+                    ex_id = int(raw)
+                except (TypeError, ValueError):
+                    raise bad("executorId", "Орындаушы қате")
+                ex = conn.execute("SELECT id, full_name, role FROM sys_users WHERE id = ?", (ex_id,)).fetchone()
+                if not ex or ex["role"] not in ("executor", "admin"):
+                    raise bad("executorId", "Орындаушы табылмады немесе рөлі сәйкес емес")
+                conn.execute("UPDATE citizen_requests SET assigned_to = ?, assigned_name = ? WHERE id = ?", (ex_id, ex["full_name"], rid))
+                add_event(rid, row["status"], f"Орындаушы тағайындалды: {ex['full_name']}", "executor")
+                write_audit(conn, uid, u["full_name"], "request_assign", row["reg_no"] or str(rid), ex["full_name"])
+                return ok({"request": load_request(rid)})
+
             if method == "DELETE" and not action:
                 if not mine and not is_admin:
                     raise HttpError(403, "forbidden", "Бұл сіздің өтінішіңіз емес")
@@ -1894,6 +1982,8 @@ class QalaSystem:
                     add_event(rid, status, comment, "executor")
                     if status != row["status"] or comment != (row["admin_comment"] or ""):
                         qala_telegram.notify_status(conn, rid, status, comment)
+                        notify_status_email(conn, rid, status, comment)
+                        write_audit(conn, uid, u["full_name"], "request_status", row["reg_no"] or str(rid), f"{row['status']} → {status}")
                     return ok({"request": load_request(rid)})
                 if not mine:
                     raise HttpError(403, "forbidden", "Бұл сіздің өтінішіңіз емес")
@@ -1952,20 +2042,34 @@ class QalaSystem:
         if m_role and method == "POST":
             if not user or user["role"] != "admin":
                 raise HttpError(403, "forbidden", "Тек әкімшіге рұқсат етілген")
-            uid = int(m_role.group(1))
+            target_id = int(m_role.group(1))
             new_role = str(body.get("role") or "").strip()
             if new_role not in ("user", "admin", "executor"):
                 raise bad("role", "Жарамсыз рөл")
-            target = conn.execute("SELECT id, role FROM sys_users WHERE id = ?", (uid,)).fetchone()
+            target = conn.execute("SELECT id, full_name, role FROM sys_users WHERE id = ?", (target_id,)).fetchone()
             if not target:
                 raise HttpError(404, "not_found", "Пайдаланушы табылмады")
             if target["role"] == "admin" and new_role != "admin":
                 admins = conn.execute("SELECT COUNT(*) FROM sys_users WHERE role = 'admin'").fetchone()[0]
                 if admins <= 1:
                     raise bad("role", "Жүйеде кемінде бір әкімші қалуы керек")
-            conn.execute("UPDATE sys_users SET role = ? WHERE id = ?", (new_role, uid))
+            conn.execute("UPDATE sys_users SET role = ? WHERE id = ?", (new_role, target_id))
+            write_audit(conn, user["id"], user["full_name"], "user_role", target["full_name"], f"{target['role']} → {new_role}")
             conn.commit()
-            return ok({"ok": True, "id": uid, "role": new_role})
+            return ok({"ok": True, "id": target_id, "role": new_role})
+
+        if route == "GET /api/sys/audit":
+            if not user or user["role"] != "admin":
+                raise HttpError(403, "forbidden", "Тек әкімшіге рұқсат етілген")
+            try:
+                limit = min(500, max(1, int(q("limit", "200"))))
+            except ValueError:
+                limit = 200
+            rows = conn.execute(
+                "SELECT id, actor_id, actor_name, action, target, details, created_at FROM sys_audit ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+            return ok({"entries": [dict(r) for r in rows]})
 
         # ----- districts / compare -----
         if route == "GET /api/sys/districts":
