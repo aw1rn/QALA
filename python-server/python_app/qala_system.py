@@ -1347,7 +1347,40 @@ PUBLIC_API = {
     "/api/sys/quiz",
     "/api/sys/quiz/stats",
     "/api/pay/webhook",
+    # Көпшілік қалалық мазмұн (тек оқу) — кіру қажет емес
+    "/api/weather",
+    "/api/weather/weekly",
+    "/api/air-quality",
+    "/api/rates",
+    "/api/traffic",
+    "/api/prayer-times",
+    "/api/news",
+    "/api/events/astana",
+    "/api/radio/kz",
+    "/api/radio/proxy",
+    "/api/tv/channels",
+    "/api/tv/m3u",
+    "/api/tv/export.m3u",
+    "/api/tv/proxy",
+    "/api/cinema/afisha",
+    "/api/wily/catalog",
+    "/api/wily/search",
+    "/api/wily/status",
+    "/api/map/layers",
+    "/api/map/tomtom/incidents",
+    "/api/qalakarta/stats",
+    "/api/qalakarta/viewport",
 }
+
+# Динамикалық (префикс) көпшілік жолдар — тек оқу
+PUBLIC_API_PREFIXES = (
+    "/api/wily/title/",
+)
+
+
+def is_public(path: str) -> bool:
+    """Авторизациясыз қолжетімді көпшілік API (тек оқу мазмұны)."""
+    return path in PUBLIC_API or path.startswith(PUBLIC_API_PREFIXES)
 
 
 def is_admin_only(method: str, path: str) -> bool:
