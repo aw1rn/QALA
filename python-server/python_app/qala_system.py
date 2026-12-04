@@ -2038,6 +2038,72 @@ class QalaSystem:
             ).fetchall()
             return ok({"users": [dict(r) for r in rows]})
 
+        if route == "POST /api/sys/users":
+            if not user or user["role"] != "admin":
+                raise HttpError(403, "forbidden", "Тек әкімшіге рұқсат етілген")
+            name = re.sub(r"\s+", " ", str(body.get("fullName") or "")).strip()
+            mail = str(body.get("email") or "").strip().lower()
+            role = str(body.get("role") or "user").strip()
+            if len(name) < 3:
+                raise bad("fullName", "Аты-жөнін толық енгізіңіз")
+            if not EMAIL_RE.match(mail):
+                raise bad("email", "Пошта форматы қате")
+            if role not in ("user", "admin", "executor"):
+                raise bad("role", "Жарамсыз рөл")
+            tel = normalize_phone(body.get("phone")) or ""
+            district = body.get("district") if body.get("district") in DISTRICT_IDS else DISTRICT_IDS[0]
+            if conn.execute("SELECT 1 FROM sys_users WHERE email = ?", (mail,)).fetchone():
+                raise bad("email", "Бұл пошта тіркелген", 409)
+            pw = str(body.get("password") or "").strip()
+            if not pw:
+                pw = secrets.token_urlsafe(6)
+            elif not is_strong_password(pw):
+                raise bad("password", "Құпиясөз кемінде 8 таңба, әріп пен сан болуы керек")
+            cur = conn.execute(
+                "INSERT INTO sys_users (full_name, email, phone, district, password_hash, role, must_change_password) VALUES (?, ?, ?, ?, ?, ?, 1)",
+                (name, mail, tel, district, hash_password(pw), role),
+            )
+            write_audit(conn, user["id"], user["full_name"], "user_create", name, f"{mail} · {role}")
+            conn.commit()
+            return ok({"ok": True, "id": cur.lastrowid, "tempPassword": pw}, 201)
+
+        m_del = re.fullmatch(r"/api/sys/users/(\d+)", path)
+        if m_del and method == "DELETE":
+            if not user or user["role"] != "admin":
+                raise HttpError(403, "forbidden", "Тек әкімшіге рұқсат етілген")
+            target_id = int(m_del.group(1))
+            if target_id == user["id"]:
+                raise bad("id", "Өзіңізді жоя алмайсыз")
+            target = conn.execute("SELECT id, full_name, role FROM sys_users WHERE id = ?", (target_id,)).fetchone()
+            if not target:
+                raise HttpError(404, "not_found", "Пайдаланушы табылмады")
+            if target["role"] == "admin":
+                admins = conn.execute("SELECT COUNT(*) FROM sys_users WHERE role = 'admin'").fetchone()[0]
+                if admins <= 1:
+                    raise bad("id", "Жүйеде кемінде бір әкімші қалуы керек")
+            conn.execute("DELETE FROM sys_users WHERE id = ?", (target_id,))
+            write_audit(conn, user["id"], user["full_name"], "user_delete", target["full_name"], target["role"])
+            conn.commit()
+            return ok({"ok": True, "id": target_id})
+
+        m_reset = re.fullmatch(r"/api/sys/users/(\d+)/reset-password", path)
+        if m_reset and method == "POST":
+            if not user or user["role"] != "admin":
+                raise HttpError(403, "forbidden", "Тек әкімшіге рұқсат етілген")
+            target_id = int(m_reset.group(1))
+            target = conn.execute("SELECT id, full_name FROM sys_users WHERE id = ?", (target_id,)).fetchone()
+            if not target:
+                raise HttpError(404, "not_found", "Пайдаланушы табылмады")
+            pw = str(body.get("password") or "").strip()
+            if not pw:
+                pw = secrets.token_urlsafe(6)
+            elif not is_strong_password(pw):
+                raise bad("password", "Құпиясөз кемінде 8 таңба, әріп пен сан болуы керек")
+            conn.execute("UPDATE sys_users SET password_hash = ?, must_change_password = 1, password_set = 1 WHERE id = ?", (hash_password(pw), target_id))
+            write_audit(conn, user["id"], user["full_name"], "user_reset_pw", target["full_name"], "")
+            conn.commit()
+            return ok({"ok": True, "id": target_id, "tempPassword": pw})
+
         m_role = re.fullmatch(r"/api/sys/users/(\d+)/role", path)
         if m_role and method == "POST":
             if not user or user["role"] != "admin":
