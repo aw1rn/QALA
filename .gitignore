@@ -22,3 +22,6 @@ data/qala.db*
 __pycache__/
 *.pyc
 .venv/
+
+# Жиналған лаунчер APK (build артефакты — git-ке салынбайды)
+/QALA-Drive-launcher.apk
