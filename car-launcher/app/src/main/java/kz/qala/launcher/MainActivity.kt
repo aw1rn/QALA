@@ -5,16 +5,23 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.GridLayoutManager
@@ -25,30 +32,49 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
-/**
- * QALA Drive — CarPlay-стильдегі жеңіл лаунчер.
- *
- *  • WebView/Compose жоқ — классикалық View + RecyclerView, RAM аз.
- *  • HOME intent-filter арқылы әдепкі басты экран ретінде орнатылады.
- *  • Орнатылған қолданбаларды тізіп, ашады; таңдаулыларды сол жақ dock-қа
- *    ұстап тұрып бекітеді (long-press).
- */
 class MainActivity : Activity() {
 
+    // Статус / тор
     private lateinit var clockView: TextView
     private lateinit var dateView: TextView
+    private lateinit var screenTitle: TextView
+    private lateinit var toggleBtn: TextView
+    private lateinit var dashboard: View
     private lateinit var grid: RecyclerView
     private lateinit var dock: RecyclerView
     private lateinit var dockHint: TextView
+    private lateinit var quickTop: RecyclerView
+    private lateinit var quickBottom: RecyclerView
+    private lateinit var navCard: View
+
+    // Плеер
+    private lateinit var npPlaying: View
+    private lateinit var npEmpty: View
+    private lateinit var npArt: ImageView
+    private lateinit var npTitle: TextView
+    private lateinit var npArtist: TextView
+    private lateinit var npPos: TextView
+    private lateinit var npDur: TextView
+    private lateinit var npProgress: ProgressBar
+    private lateinit var npPrev: ImageView
+    private lateinit var npPlay: ImageView
+    private lateinit var npNext: ImageView
+    private lateinit var npHint: TextView
+    private lateinit var npGrant: TextView
 
     private lateinit var gridAdapter: AppsAdapter
     private lateinit var dockAdapter: AppsAdapter
+    private lateinit var quickTopAdapter: AppsAdapter
+    private lateinit var quickBottomAdapter: AppsAdapter
 
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
     private var allApps: List<AppInfo> = emptyList()
     private val pinned = LinkedHashSet<String>()
+    private var showingGrid = false
+
+    private var controller: MediaController? = null
 
     private val timeFmt by lazy { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     private val dateFmt by lazy { SimpleDateFormat("EEE, d MMM", Locale("kk")) }
@@ -60,6 +86,19 @@ class MainActivity : Activity() {
         override fun onReceive(context: Context?, intent: Intent?) = reloadApps()
     }
 
+    private val mediaCb = object : MediaController.Callback() {
+        override fun onMetadataChanged(metadata: MediaMetadata?) = updateMediaUI()
+        override fun onPlaybackStateChanged(state: PlaybackState?) = updateMediaUI()
+        override fun onSessionDestroyed() { controller = null; refreshMedia() }
+    }
+
+    private val ticker = object : Runnable {
+        override fun run() {
+            updateProgress()
+            main.postDelayed(this, 500)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -67,21 +106,53 @@ class MainActivity : Activity() {
 
         clockView = findViewById(R.id.clock)
         dateView = findViewById(R.id.date)
+        screenTitle = findViewById(R.id.screenTitle)
+        toggleBtn = findViewById(R.id.toggleBtn)
+        dashboard = findViewById(R.id.dashboard)
         grid = findViewById(R.id.grid)
         dock = findViewById(R.id.dock)
         dockHint = findViewById(R.id.dockHint)
+        quickTop = findViewById(R.id.quickTop)
+        quickBottom = findViewById(R.id.quickBottom)
+        navCard = findViewById(R.id.navCard)
+
+        npPlaying = findViewById(R.id.npPlaying)
+        npEmpty = findViewById(R.id.npEmpty)
+        npArt = findViewById(R.id.npArt)
+        npTitle = findViewById(R.id.npTitle)
+        npArtist = findViewById(R.id.npArtist)
+        npPos = findViewById(R.id.npPos)
+        npDur = findViewById(R.id.npDur)
+        npProgress = findViewById(R.id.npProgress)
+        npPrev = findViewById(R.id.npPrev)
+        npPlay = findViewById(R.id.npPlay)
+        npNext = findViewById(R.id.npNext)
+        npHint = findViewById(R.id.npHint)
+        npGrant = findViewById(R.id.npGrant)
 
         loadPinned()
 
-        gridAdapter = AppsAdapter(R.layout.item_app, onClick = ::launch, onLongClick = ::togglePin)
-        dockAdapter = AppsAdapter(R.layout.item_rail, onClick = ::launch, onLongClick = ::togglePin)
+        gridAdapter = AppsAdapter(R.layout.item_app, ::launch, ::togglePin)
+        dockAdapter = AppsAdapter(R.layout.item_rail, ::launch, ::togglePin)
+        quickTopAdapter = AppsAdapter(R.layout.item_quick, ::launch, ::togglePin)
+        quickBottomAdapter = AppsAdapter(R.layout.item_quick, ::launch, ::togglePin)
 
         grid.layoutManager = GridLayoutManager(this, computeSpan())
         grid.adapter = gridAdapter
         grid.setHasFixedSize(true)
-
         dock.layoutManager = LinearLayoutManager(this)
         dock.adapter = dockAdapter
+        quickTop.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        quickTop.adapter = quickTopAdapter
+        quickBottom.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        quickBottom.adapter = quickBottomAdapter
+
+        toggleBtn.setOnClickListener { toggleView() }
+        navCard.setOnClickListener { openNavigation() }
+        npPrev.setOnClickListener { controller?.transportControls?.skipToPrevious() }
+        npNext.setOnClickListener { controller?.transportControls?.skipToNext() }
+        npPlay.setOnClickListener { togglePlay() }
+        npGrant.setOnClickListener { openNotificationAccess() }
 
         updateClock()
         reloadApps()
@@ -93,20 +164,23 @@ class MainActivity : Activity() {
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
         })
-        val pkgFilter = IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply {
+        registerReceiver(pkgReceiver, IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply {
             addAction(Intent.ACTION_PACKAGE_REMOVED)
             addAction(Intent.ACTION_PACKAGE_REPLACED)
             addDataScheme("package")
-        }
-        registerReceiver(pkgReceiver, pkgFilter)
+        })
         updateClock()
         hideSystemBars()
+        refreshMedia()
+        main.postDelayed(ticker, 500)
     }
 
     override fun onPause() {
         super.onPause()
         runCatching { unregisterReceiver(clockReceiver) }
         runCatching { unregisterReceiver(pkgReceiver) }
+        main.removeCallbacks(ticker)
+        runCatching { controller?.unregisterCallback(mediaCb) }
     }
 
     override fun onDestroy() {
@@ -114,15 +188,26 @@ class MainActivity : Activity() {
         io.shutdownNow()
     }
 
-    /** HOME батырмасы — біз лаунчер болғандықтан, ешнәрсе етпейміз (осы экранда қаламыз). */
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        if (showingGrid) toggleView()
         hideSystemBars()
     }
 
-    /** Басты экраннан «артқа» шықпаймыз. */
     @Suppress("DEPRECATION")
-    override fun onBackPressed() { /* no-op */ }
+    override fun onBackPressed() {
+        if (showingGrid) toggleView()
+    }
+
+    // ---------------- Дэшборд ↔ тор ----------------
+
+    private fun toggleView() {
+        showingGrid = !showingGrid
+        dashboard.visibility = if (showingGrid) View.GONE else View.VISIBLE
+        grid.visibility = if (showingGrid) View.VISIBLE else View.GONE
+        screenTitle.setText(if (showingGrid) R.string.all_apps else R.string.app_name)
+        toggleBtn.setText(if (showingGrid) R.string.back_home else R.string.show_all)
+    }
 
     // ---------------- Қолданбаларды жүктеу ----------------
 
@@ -130,19 +215,13 @@ class MainActivity : Activity() {
         io.execute {
             val pm = packageManager
             val intent = Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER)
-            val resolved = pm.queryIntentActivities(intent, 0)
             val me = packageName
-            val list = resolved.asSequence()
+            val list = pm.queryIntentActivities(intent, 0).asSequence()
                 .mapNotNull { ri ->
                     val ai = ri.activityInfo ?: return@mapNotNull null
                     if (ai.packageName == me) return@mapNotNull null
                     runCatching {
-                        AppInfo(
-                            packageName = ai.packageName,
-                            activityName = ai.name,
-                            label = ri.loadLabel(pm).toString(),
-                            icon = ri.loadIcon(pm)
-                        )
+                        AppInfo(ai.packageName, ai.name, ri.loadLabel(pm).toString(), ri.loadIcon(pm))
                     }.getOrNull()
                 }
                 .distinctBy { it.packageName }
@@ -152,6 +231,8 @@ class MainActivity : Activity() {
             main.post {
                 allApps = list
                 gridAdapter.submit(list)
+                quickTopAdapter.submit(list.take(3))
+                quickBottomAdapter.submit(list.drop(3).take(3))
                 refreshDock()
             }
         }
@@ -187,6 +268,87 @@ class MainActivity : Activity() {
         refreshDock()
     }
 
+    private fun openNavigation() {
+        // Астана ортасы — пайдаланушының навигация қолданбасын ашады
+        val uri = Uri.parse("geo:51.1282,71.4306?q=51.1282,71.4306(Астана)")
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { Toast.makeText(this, R.string.nav_title, Toast.LENGTH_SHORT).show() }
+    }
+
+    // ---------------- Музыка плеері ----------------
+
+    private fun refreshMedia() {
+        runCatching { controller?.unregisterCallback(mediaCb) }
+        if (!MediaHub.hasAccess(this)) {
+            controller = null
+            showMediaEmpty(grant = true)
+            return
+        }
+        controller = MediaHub.activeController(this)
+        controller?.registerCallback(mediaCb, main)
+        updateMediaUI()
+    }
+
+    private fun showMediaEmpty(grant: Boolean) {
+        npPlaying.visibility = View.GONE
+        npEmpty.visibility = View.VISIBLE
+        npGrant.visibility = if (grant) View.VISIBLE else View.GONE
+        npHint.setText(if (grant) R.string.np_grant else R.string.np_idle)
+    }
+
+    private fun updateMediaUI() {
+        val c = controller
+        val meta = c?.metadata
+        if (c == null || meta == null) { showMediaEmpty(grant = false); return }
+
+        npEmpty.visibility = View.GONE
+        npPlaying.visibility = View.VISIBLE
+
+        npTitle.text = meta.getString(MediaMetadata.METADATA_KEY_TITLE) ?: ""
+        npArtist.text = meta.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?: meta.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: ""
+
+        val art: Bitmap? = meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        if (art != null) npArt.setImageBitmap(art) else npArt.setImageResource(R.drawable.ic_music)
+
+        val playing = c.playbackState?.state == PlaybackState.STATE_PLAYING
+        npPlay.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
+
+        updateProgress()
+    }
+
+    private fun updateProgress() {
+        val c = controller ?: return
+        val meta = c.metadata ?: return
+        val state = c.playbackState ?: return
+        val dur = meta.getLong(MediaMetadata.METADATA_KEY_DURATION)
+        val pos = if (state.state == PlaybackState.STATE_PLAYING) {
+            state.position + ((SystemClock.elapsedRealtime() - state.lastPositionUpdateTime) * state.playbackSpeed).toLong()
+        } else state.position
+        npPos.text = fmtMs(pos)
+        npDur.text = fmtMs(dur)
+        npProgress.progress = if (dur > 0) ((pos.coerceIn(0, dur)) * 1000 / dur).toInt() else 0
+    }
+
+    private fun togglePlay() {
+        val c = controller ?: return
+        if (c.playbackState?.state == PlaybackState.STATE_PLAYING) c.transportControls.pause()
+        else c.transportControls.play()
+    }
+
+    private fun openNotificationAccess() {
+        runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            .onFailure { runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) } }
+    }
+
+    private fun fmtMs(ms: Long): String {
+        if (ms <= 0) return "0:00"
+        val s = ms / 1000
+        return "%d:%02d".format(s / 60, s % 60)
+    }
+
     // ---------------- Сағат ----------------
 
     private fun updateClock() {
@@ -195,19 +357,17 @@ class MainActivity : Activity() {
         dateView.text = dateFmt.format(now).replaceFirstChar { it.uppercase() }
     }
 
-    // ---------------- Бекітілгендерді сақтау ----------------
+    // ---------------- Бекітілгендер ----------------
 
     private fun prefs() = getSharedPreferences("qala_launcher", Context.MODE_PRIVATE)
 
     private fun loadPinned() {
         val p = prefs()
         if (!p.contains("pinned")) {
-            // Алғашқы іске қосуда QALA қолданбасын бекітіп қоямыз (бар болса).
             pinned.add("kz.qala.app")
             savePinned()
         } else {
-            val saved = p.getString("pinned", "") ?: ""
-            saved.split("\n").filter { it.isNotBlank() }.forEach { pinned.add(it) }
+            (p.getString("pinned", "") ?: "").split("\n").filter { it.isNotBlank() }.forEach { pinned.add(it) }
         }
     }
 
@@ -215,13 +375,12 @@ class MainActivity : Activity() {
         prefs().edit().putString("pinned", pinned.joinToString("\n")).apply()
     }
 
-    // ---------------- Экран өлшемі / жүйелік жолақтар ----------------
+    // ---------------- Экран / жүйелік жолақтар ----------------
 
     private fun computeSpan(): Int {
         val dm = resources.displayMetrics
         val widthDp = dm.widthPixels / dm.density
-        val gridDp = widthDp - 248f // сол жақ нав-рейл
-        val span = (gridDp / 120f).toInt() // ~120dp бір ұяшық
+        val span = ((widthDp - 230f) / 120f).toInt()
         return span.coerceIn(3, 8)
     }
 
@@ -242,18 +401,6 @@ class MainActivity : Activity() {
                 or View.SYSTEM_UI_FLAG_FULLSCREEN
                 or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                 )
-        }
-    }
-
-    /** Жүйе параметрлерінен «әдепкі басты экранды» таңдату (қажет болса шақырылады). */
-    @Suppress("unused")
-    private fun openHomeSettings() {
-        runCatching {
-            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
-        }.onFailure {
-            runCatching {
-                startActivity(Intent(Settings.ACTION_SETTINGS).setData(Uri.parse("package:$packageName")))
-            }
         }
     }
 }
