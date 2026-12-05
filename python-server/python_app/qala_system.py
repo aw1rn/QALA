@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import qala_ai
+import qala_features
 import qala_pay
 import qala_telegram
 
@@ -288,6 +289,35 @@ CREATE TABLE IF NOT EXISTS city_news (
   tag TEXT NOT NULL,
   published_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS sys_petitions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  author_name TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  district TEXT NOT NULL DEFAULT '',
+  target_votes INTEGER NOT NULL DEFAULT 100,
+  status TEXT NOT NULL DEFAULT 'open',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS sys_petition_votes (
+  petition_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (petition_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS sys_ledger (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor_id INTEGER,
+  actor_name TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL,
+  target TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  prev_hash TEXT NOT NULL DEFAULT 'GENESIS',
+  hash TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_ledger_created ON sys_ledger(created_at);
 """
 
 
@@ -600,6 +630,9 @@ REQUEST_EXTRA_COLUMNS = {
     "answered_at": "TEXT",
     "rating": "INTEGER",
     "rating_comment": "TEXT NOT NULL DEFAULT ''",
+    "urgency": "TEXT NOT NULL DEFAULT 'low'",
+    "photo_before": "TEXT NOT NULL DEFAULT ''",
+    "photo_after": "TEXT NOT NULL DEFAULT ''",
 }
 
 
@@ -656,15 +689,31 @@ def make_reg_no(rid: int, created_at: str) -> str:
     return f"QJ-{created_at[:4]}-{rid:06d}"
 
 
+def ledger_write(conn: sqlite3.Connection, actor_id: int | None, actor_name: str, action: str, target: str = "", details: str = "") -> str:
+    """Өзгермейтін журналға жазу: әр жазба алдыңғы хэшпен тізбектеледі (бұрмалау мүмкін емес)."""
+    prev = conn.execute("SELECT hash FROM sys_ledger ORDER BY id DESC LIMIT 1").fetchone()
+    prev_hash = prev["hash"] if prev and prev["hash"] else "GENESIS"
+    created_at = conn.execute("SELECT datetime('now') AS t").fetchone()["t"]
+    h = qala_features.audit_hash(prev_hash, actor_id, action, target, details, created_at)
+    conn.execute(
+        "INSERT INTO sys_ledger (actor_id, actor_name, action, target, details, created_at, prev_hash, hash) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (actor_id, actor_name, action, target, details, created_at, prev_hash, h),
+    )
+    return h
+
+
 def insert_request(conn: sqlite3.Connection, uid: int, o: dict[str, Any], kind: str, is_public: bool, source: str = "") -> dict[str, Any]:
     """Өтінішті тіркеу: сайт API-і мен Telegram-бот ортақ қолданады."""
     d = DISTRICT_BY_ID[o["district"]]
+    # AI авто-санаттау: мәтін бойынша шұғылдықты анықтаймыз (апат/қауіп сөздері)
+    urgency = qala_features.classify_appeal(f"{o.get('address','')} {o['description']}")["urgency"]
     cur = conn.execute(
-        "INSERT INTO citizen_requests (user_id, category, district, address, description, lat, lng, kind, recipient, is_public, deadline) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', ?))",
+        "INSERT INTO citizen_requests (user_id, category, district, address, description, lat, lng, kind, recipient, is_public, deadline, urgency) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', ?), ?)",
         (
             uid, o["category"], o["district"], o["address"], o["description"], o.get("lat") or d["lat"], o.get("lng") or d["lng"],
-            kind, REQUEST_AGENCY[o["category"]], 1 if is_public else 0, f"+{REQUEST_DEADLINE_DAYS} days",
+            kind, REQUEST_AGENCY[o["category"]], 1 if is_public else 0, f"+{REQUEST_DEADLINE_DAYS} days", urgency,
         ),
     )
     rid = cur.lastrowid
@@ -676,7 +725,8 @@ def insert_request(conn: sqlite3.Connection, uid: int, o: dict[str, Any], kind: 
         "INSERT INTO request_events (request_id, status, comment, actor, actor_name) VALUES (?, 'review', ?, 'system', '')",
         (rid, f"Өтініш тіркелді және жіберілді{via}: {REQUEST_AGENCY[o['category']]}"),
     )
-    return {"id": rid, "reg_no": reg_no, "recipient": REQUEST_AGENCY[o["category"]], "deadline": row["deadline"]}
+    ledger_write(conn, uid, "", "request.create", reg_no, f"{o['category']}/{o['district']} urgency={urgency}{via}")
+    return {"id": rid, "reg_no": reg_no, "recipient": REQUEST_AGENCY[o["category"]], "deadline": row["deadline"], "urgency": urgency}
 
 
 ANSWER_TEMPLATES = {
@@ -1284,6 +1334,10 @@ PUBLIC_API = {
     "/api/map/tomtom/incidents",
     "/api/qalakarta/stats",
     "/api/qalakarta/viewport",
+    # «Вау» функциялар — ашық (тек оқу/есептеу)
+    "/api/sys/classify",
+    "/api/sys/chat",
+    "/api/sys/qr",
 }
 
 # Динамикалық (префикс) көпшілік жолдар — тек оқу
@@ -1392,6 +1446,25 @@ class QalaSystem:
             })
         if route == "GET /api/sys/news":
             return ok({"news": [dict(r) for r in conn.execute("SELECT * FROM city_news ORDER BY published_at DESC LIMIT 10")]})
+
+        # ----- «Вау» функциялар: ашық (тіркелусіз) -----
+        if route == "POST /api/sys/classify":
+            text = f"{body.get('title') or ''} {body.get('description') or body.get('text') or ''}"
+            return ok(qala_features.classify_appeal(text))
+        if route == "POST /api/sys/chat":
+            return ok(qala_features.chat_answer(str(body.get("text") or body.get("message") or "")))
+        if route == "GET /api/sys/qr":
+            base = q("base") or "https://aw1rn.github.io/QALA/"
+            params = {"qr": "1"}
+            for k in ("lat", "lng", "loc", "category", "district"):
+                if q(k):
+                    params[k] = q(k)
+            link = base + ("&" if "?" in base else "?") + urllib.parse.urlencode(params)
+            try:
+                svg = qala_features.qr_svg(link, scale=max(4, min(16, int(q("scale") or 8))))
+            except ValueError as exc:
+                raise bad("link", str(exc))
+            return ok({"link": link, "svg": svg})
 
         # ----- тест (тіркелусіз қолжетімді) -----
         if route == "GET /api/sys/quiz/stats":
@@ -1717,6 +1790,96 @@ class QalaSystem:
 
         is_staff = u["role"] in STAFF_ROLES
 
+        # ----- Жылу картасы + аудан денсаулығы (әкім/орындаушы) -----
+        if route == "GET /api/sys/heatmap":
+            if not is_staff:
+                raise HttpError(403, "forbidden", "Тек қызметкерге")
+            days = max(7, min(365, int(q("days") or 90)))
+            return ok({**qala_features.heatmap(conn, days), "districts": qala_features.district_health(conn)})
+
+        # ----- Аномалия дабылы (кенет көп өтініш) -----
+        if route == "GET /api/sys/anomalies":
+            if not is_staff:
+                raise HttpError(403, "forbidden", "Тек қызметкерге")
+            return ok({"alerts": qala_features.detect_anomalies(conn)})
+
+        # ----- Өзгермейтін журнал (hash-chain) -----
+        if route == "GET /api/sys/ledger":
+            if not is_staff:
+                raise HttpError(403, "forbidden", "Тек қызметкерге")
+            rows = conn.execute(
+                "SELECT id, actor_id, actor_name, action, target, details, created_at, prev_hash, hash "
+                "FROM sys_ledger ORDER BY id DESC LIMIT 200"
+            ).fetchall()
+            return ok({"entries": [dict(r) for r in rows], "verify": qala_features.verify_audit_chain(conn)})
+
+        # ----- «Дейін / кейін» галереясы (шешілген, фотосы бар) -----
+        if route == "GET /api/sys/gallery":
+            rows = conn.execute(
+                "SELECT id, reg_no, category, district, address, description, status, photo_before, photo_after, updated_at "
+                "FROM citizen_requests WHERE (photo_before != '' OR photo_after != '') AND is_public = 1 "
+                "ORDER BY updated_at DESC LIMIT 60"
+            ).fetchall()
+            return ok({"items": [dict(r) for r in rows]})
+
+        # ----- Фото тіркеу (дейін: автор; кейін: қызметкер) -----
+        m_photo = re.fullmatch(r"/api/sys/requests/(\d+)/photo", path)
+        if m_photo and method == "POST":
+            rid = int(m_photo.group(1))
+            row = conn.execute("SELECT user_id FROM citizen_requests WHERE id = ?", (rid,)).fetchone()
+            if not row:
+                raise HttpError(404, "not_found", "Өтініш табылмады")
+            which = str(body.get("which") or "")
+            data_url = str(body.get("dataUrl") or "")
+            if which not in ("before", "after"):
+                raise bad("which", "before/after")
+            if not data_url.startswith("data:image/") or len(data_url) > 2_800_000:
+                raise bad("dataUrl", "Сурет форматы/өлшемі жарамсыз (≤2МБ)")
+            if which == "before" and row["user_id"] != uid and not is_staff:
+                raise HttpError(403, "forbidden", "Тек автор немесе қызметкер")
+            if which == "after" and not is_staff:
+                raise HttpError(403, "forbidden", "«Кейін» фотосын тек қызметкер қояды")
+            col = "photo_before" if which == "before" else "photo_after"
+            conn.execute(f"UPDATE citizen_requests SET {col} = ? WHERE id = ?", (data_url, rid))
+            ledger_write(conn, uid, u["full_name"], f"photo.{which}", str(rid), "")
+            return ok({"ok": True})
+
+        # ----- Петиция / азаматтық бастама -----
+        if route == "GET /api/sys/petitions":
+            rows = conn.execute(
+                "SELECT p.*, (SELECT COUNT(*) FROM sys_petition_votes v WHERE v.petition_id = p.id) AS votes, "
+                "EXISTS(SELECT 1 FROM sys_petition_votes v WHERE v.petition_id = p.id AND v.user_id = ?) AS signed "
+                "FROM sys_petitions p ORDER BY p.created_at DESC LIMIT 100",
+                (uid,),
+            ).fetchall()
+            return ok({"petitions": [{**dict(r), "signed": bool(r["signed"])} for r in rows]})
+        if route == "POST /api/sys/petitions":
+            title = str(body.get("title") or "").strip()
+            text = str(body.get("body") or "").strip()
+            if len(title) < 5 or len(text) < 10:
+                raise bad("title", "Тақырып пен мәтінді толық жазыңыз")
+            district = str(body.get("district") or "")
+            target = max(10, min(100000, int(body.get("targetVotes") or 100)))
+            cur = conn.execute(
+                "INSERT INTO sys_petitions (user_id, author_name, title, body, district, target_votes) VALUES (?, ?, ?, ?, ?, ?)",
+                (uid, u["full_name"], title[:200], text[:4000], district, target),
+            )
+            pid = cur.lastrowid
+            ledger_write(conn, uid, u["full_name"], "petition.create", str(pid), title[:80])
+            return ok({"id": pid}, 201)
+        m_sign = re.fullmatch(r"/api/sys/petitions/(\d+)/sign", path)
+        if m_sign and method == "POST":
+            pid = int(m_sign.group(1))
+            p = conn.execute("SELECT * FROM sys_petitions WHERE id = ?", (pid,)).fetchone()
+            if not p:
+                raise HttpError(404, "not_found", "Петиция табылмады")
+            conn.execute("INSERT OR IGNORE INTO sys_petition_votes (petition_id, user_id) VALUES (?, ?)", (pid, uid))
+            votes = conn.execute("SELECT COUNT(*) AS n FROM sys_petition_votes WHERE petition_id = ?", (pid,)).fetchone()["n"]
+            if votes >= p["target_votes"] and p["status"] == "open":
+                conn.execute("UPDATE sys_petitions SET status = 'forwarded' WHERE id = ?", (pid,))
+                ledger_write(conn, None, "system", "petition.forwarded", str(pid), f"votes={votes} → әкімдікке жіберілді")
+            return ok({"votes": votes, "forwarded": votes >= p["target_votes"]})
+
         if route == "GET /api/sys/requests":
             all_ = q("all") == "1" and is_staff
             status = q("status")
@@ -1848,6 +2011,7 @@ class QalaSystem:
                         (status, comment, status, rid),
                     )
                     add_event(rid, status, comment, "executor")
+                    ledger_write(conn, uid, u["full_name"], "request.status", row["reg_no"] or str(rid), f"{row['status']} → {status}")
                     if status != row["status"] or comment != (row["admin_comment"] or ""):
                         qala_telegram.notify_status(conn, rid, status, comment)
                     return ok({"request": load_request(rid)})
