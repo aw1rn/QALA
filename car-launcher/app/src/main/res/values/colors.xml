@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg_top">#0B1220</color>
-    <color name="bg_bottom">#111A2E</color>
-    <color name="tile">#1C2740</color>
-    <color name="tile_press">#2A3860</color>
-    <color name="text_primary">#FFFFFF</color>
-    <color name="text_dim">#9AA6BF</color>
-    <color name="accent">#FF7A1A</color>
+    <!-- QALA «Дала» (Steppe Glass) — түнгі жылы палитра -->
+    <color name="bg_base">#14100C</color>
+    <color name="text_primary">#F7EEE2</color>
+    <color name="text_dim">#A8927B</color>
+    <color name="accent">#F97316</color>
+    <color name="accent_teal">#14918A</color>
+    <!-- жылы шыны панель (rgba(42,30,18,0.72)) + басу реңкі -->
+    <color name="tile">#B82A1E12</color>
+    <color name="tile_press">#3314918A</color>
+    <color name="glass_border">#22FFFFFF</color>
     <color name="transparent">#00000000</color>
 </resources>
