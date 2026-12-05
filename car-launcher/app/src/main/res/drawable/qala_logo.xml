@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="44dp"
+    android:height="44dp"
+    android:viewportWidth="44"
+    android:viewportHeight="44">
+    <!-- Көк дөңгелек шаршы фон -->
+    <path
+        android:fillColor="#3B82F6"
+        android:pathData="M12,2 L32,2 A10,10 0 0 1 42,12 L42,32 A10,10 0 0 1 32,42 L12,42 A10,10 0 0 1 2,32 L2,12 A10,10 0 0 1 12,2 Z" />
+    <!-- Ақ «Q» сақина -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M22,11 A11,11 0 1 0 22,33 A11,11 0 1 0 22,11 Z M22,17 A5,5 0 1 1 22,27 A5,5 0 1 1 22,17 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M26,27 L33,34 L29,36 L23,30 Z" />
+</vector>

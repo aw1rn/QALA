@@ -1,51 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- QALA «Дала» түнгі canvas: жылы қараңғы фон + күн (сарғыш, оң жоғары),
-     teal жарық (сол), көк шар (төмен) — qala-liquid-canvas.dark көшірмесі. -->
+<!-- QALA көлік-дэшборд фоны: терең көк + күлгін/көк радиалды жарықтар -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Негізгі жылы қараңғы фон -->
+    <!-- Негізгі терең көк -->
     <item>
         <shape android:shape="rectangle">
             <solid android:color="@color/bg_base" />
         </shape>
     </item>
 
-    <!-- Күн — қызғылт сары жарық, оң жоғарғы бұрыш -->
+    <!-- Көк жарық — сол жоғарғы -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:type="radial"
-                android:centerX="0.92"
-                android:centerY="0.04"
-                android:gradientRadius="620dp"
-                android:startColor="#4DEA580C"
-                android:endColor="#00EA580C" />
+                android:centerX="0.12"
+                android:centerY="0.14"
+                android:gradientRadius="640dp"
+                android:startColor="#452563EB"
+                android:endColor="#002563EB" />
         </shape>
     </item>
 
-    <!-- Teal жарық — сол жақ орта -->
+    <!-- Күлгін жарық — орта/оң -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:type="radial"
-                android:centerX="0.03"
-                android:centerY="0.52"
-                android:gradientRadius="560dp"
-                android:startColor="#2914B8A6"
-                android:endColor="#0014B8A6" />
+                android:centerX="0.62"
+                android:centerY="0.30"
+                android:gradientRadius="720dp"
+                android:startColor="#558B5CF6"
+                android:endColor="#008B5CF6" />
         </shape>
     </item>
 
-    <!-- Көк шар — төменгі оң -->
+    <!-- Қызғылт-күлгін — оң жоғарғы -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:type="radial"
-                android:centerX="0.72"
-                android:centerY="1.02"
-                android:gradientRadius="560dp"
-                android:startColor="#243B82F6"
-                android:endColor="#003B82F6" />
+                android:centerX="0.95"
+                android:centerY="0.10"
+                android:gradientRadius="520dp"
+                android:startColor="#38C026D3"
+                android:endColor="#00C026D3" />
         </shape>
     </item>
 </layer-list>

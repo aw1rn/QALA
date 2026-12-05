@@ -73,8 +73,8 @@ class MainActivity : Activity() {
 
         loadPinned()
 
-        gridAdapter = AppsAdapter(compact = false, onClick = ::launch, onLongClick = ::togglePin)
-        dockAdapter = AppsAdapter(compact = true, onClick = ::launch, onLongClick = ::togglePin)
+        gridAdapter = AppsAdapter(R.layout.item_app, onClick = ::launch, onLongClick = ::togglePin)
+        dockAdapter = AppsAdapter(R.layout.item_rail, onClick = ::launch, onLongClick = ::togglePin)
 
         grid.layoutManager = GridLayoutManager(this, computeSpan())
         grid.adapter = gridAdapter
@@ -220,8 +220,8 @@ class MainActivity : Activity() {
     private fun computeSpan(): Int {
         val dm = resources.displayMetrics
         val widthDp = dm.widthPixels / dm.density
-        val gridDp = widthDp - 150f // сол жақ панель
-        val span = (gridDp / 108f).toInt() // ~108dp бір ұяшық
+        val gridDp = widthDp - 248f // сол жақ нав-рейл
+        val span = (gridDp / 120f).toInt() // ~120dp бір ұяшық
         return span.coerceIn(3, 8)
     }
 
