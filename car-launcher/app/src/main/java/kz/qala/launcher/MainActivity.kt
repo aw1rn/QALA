@@ -27,6 +27,16 @@ import android.widget.Toast
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.MapView
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.MapStyleOptions
+import com.google.android.gms.maps.model.MarkerOptions
+import com.google.android.gms.maps.model.PolylineOptions
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -46,6 +56,8 @@ class MainActivity : Activity() {
     private lateinit var quickTop: RecyclerView
     private lateinit var quickBottom: RecyclerView
     private lateinit var navCard: View
+    private lateinit var mapView: MapView
+    private lateinit var mapFallback: ImageView
 
     // Плеер
     private lateinit var npPlaying: View
@@ -115,6 +127,9 @@ class MainActivity : Activity() {
         quickTop = findViewById(R.id.quickTop)
         quickBottom = findViewById(R.id.quickBottom)
         navCard = findViewById(R.id.navCard)
+        mapView = findViewById(R.id.map)
+        mapFallback = findViewById(R.id.mapFallback)
+        setupMap(savedInstanceState)
 
         npPlaying = findViewById(R.id.npPlaying)
         npEmpty = findViewById(R.id.npEmpty)
@@ -173,6 +188,17 @@ class MainActivity : Activity() {
         hideSystemBars()
         refreshMedia()
         main.postDelayed(ticker, 500)
+        if (mapReady) runCatching { mapView.onResume() }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (mapReady) runCatching { mapView.onStart() }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (mapReady) runCatching { mapView.onStop() }
     }
 
     override fun onPause() {
@@ -181,11 +207,27 @@ class MainActivity : Activity() {
         runCatching { unregisterReceiver(pkgReceiver) }
         main.removeCallbacks(ticker)
         runCatching { controller?.unregisterCallback(mediaCb) }
+        if (mapReady) runCatching { mapView.onPause() }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (mapReady) {
+            val b = Bundle()
+            runCatching { mapView.onSaveInstanceState(b) }
+            outState.putBundle("mapState", b)
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        if (mapReady) runCatching { mapView.onLowMemory() }
     }
 
     override fun onDestroy() {
         super.onDestroy()
         io.shutdownNow()
+        if (mapReady) runCatching { mapView.onDestroy() }
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -267,6 +309,51 @@ class MainActivity : Activity() {
         savePinned()
         refreshDock()
     }
+
+    // ---------------- Тірі Google картасы (Lite Mode) ----------------
+
+    private fun setupMap(savedInstanceState: Bundle?) {
+        // Google Play Services жоқ құрылғыларда (кейбір көлік head unit) безендірілген фонға көшеміз
+        val available = runCatching {
+            GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this)
+        }.getOrDefault(ConnectionResult.SERVICE_MISSING)
+        if (available != ConnectionResult.SUCCESS) {
+            mapView.visibility = View.GONE
+            mapFallback.visibility = View.VISIBLE
+            return
+        }
+        runCatching {
+            mapView.onCreate(savedInstanceState?.getBundle("mapState"))
+            mapView.getMapAsync { configureMap(it) }
+        }.onFailure {
+            mapView.visibility = View.GONE
+            mapFallback.visibility = View.VISIBLE
+        }
+    }
+
+    private fun configureMap(gmap: GoogleMap) {
+        runCatching {
+            gmap.mapType = GoogleMap.MAP_TYPE_NORMAL
+            gmap.setMapStyle(MapStyleOptions.loadRawResourceStyle(this, R.raw.map_style_dark))
+            gmap.uiSettings.apply {
+                isMapToolbarEnabled = false
+                setAllGesturesEnabled(false)
+            }
+            val astana = LatLng(51.1605, 71.4704)
+            val baiterek = LatLng(51.1283, 71.4305)
+            gmap.moveCamera(CameraUpdateFactory.newLatLngZoom(astana, 12.8f))
+            gmap.addPolyline(
+                PolylineOptions().add(astana, baiterek).color(0xFF2DD4FF.toInt()).width(14f)
+            )
+            gmap.addMarker(
+                MarkerOptions().position(baiterek)
+                    .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_ORANGE))
+            )
+            gmap.setOnMapClickListener { openNavigation() }
+        }
+    }
+
+    private val mapReady get() = ::mapView.isInitialized && mapView.visibility == View.VISIBLE
 
     private fun openNavigation() {
         // Астана ортасы — пайдаланушының навигация қолданбасын ашады
