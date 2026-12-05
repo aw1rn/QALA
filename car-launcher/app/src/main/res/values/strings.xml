@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">QALA Drive</string>
+    <string name="all_apps">Қолданбалар</string>
+    <string name="pinned">Бекітілген</string>
+    <string name="pin_hint">Бекіту үшін ұстап тұрыңыз</string>
+    <string name="no_pinned">Иконканы ұстап тұрып осында бекітіңіз</string>
+</resources>
