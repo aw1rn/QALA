@@ -267,34 +267,63 @@ def _rs_ecc(data: list[int], n: int) -> list[int]:
     return res[len(data):]
 
 
-# (нұсқа: (total_codewords, ecc_codewords, data_codewords, data_capacity_bytes)) ECC L
-_QR_L = {
-    1: (26, 7, 19, 17), 2: (44, 10, 34, 32), 3: (70, 15, 55, 53),
-    4: (100, 20, 80, 78), 5: (134, 26, 108, 106),
+# ECC L блок құрылымы: нұсқа -> (блоктағы ecc саны, [(блок саны, блоктағы data саны), ...])
+_QR_L_BLOCKS = {
+    1: (7, [(1, 19)]), 2: (10, [(1, 34)]), 3: (15, [(1, 55)]), 4: (20, [(1, 80)]),
+    5: (26, [(1, 108)]), 6: (18, [(2, 68)]), 7: (20, [(2, 78)]), 8: (24, [(2, 97)]),
+    9: (30, [(2, 116)]), 10: (18, [(2, 68), (2, 69)]), 11: (20, [(4, 81)]),
+    12: (24, [(2, 92), (2, 93)]), 13: (26, [(4, 107)]),
 }
-# жалғыз туралау үлгісінің центрі (V2–5). V1 — жоқ.
-_ALIGN = {1: None, 2: 18, 3: 22, 4: 26, 5: 30}
+_QR_MAX_V = max(_QR_L_BLOCKS)
+# туралау үлгілерінің центрлері (V2+)
+_ALIGN_POS = {
+    1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34], 7: [6, 22, 38],
+    8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50], 11: [6, 30, 54], 12: [6, 32, 58], 13: [6, 34, 62],
+}
 # format info биттері (ECC L=01, маска 0) — BCH(15,5) дайын мәні
 _FORMAT_L0 = 0b111011111000100
 
 
+def _data_codewords(v: int) -> int:
+    return sum(n * d for n, d in _QR_L_BLOCKS[v][1])
+
+
+def _cc_bits(v: int) -> int:
+    """Байт-режимдегі ұзындық өрісінің биті: V1–9 → 8, V10+ → 16."""
+    return 8 if v <= 9 else 16
+
+
+def _capacity(v: int) -> int:
+    return (_data_codewords(v) * 8 - 4 - _cc_bits(v)) // 8
+
+
 def _pick_version(nbytes: int) -> int:
-    for v in range(1, 6):
-        if nbytes <= _QR_L[v][3]:
+    for v in range(1, _QR_MAX_V + 1):
+        if nbytes <= _capacity(v):
             return v
-    raise ValueError("Мәтін тым ұзын (QR V5 ECC-L > 106 байт)")
+    raise ValueError(f"Мәтін тым ұзын (QR V{_QR_MAX_V} ECC-L > {_capacity(_QR_MAX_V)} байт)")
+
+
+def _version_bits(v: int) -> int:
+    """V7+ үшін 18-биттік нұсқа ақпараты: 6 бит нұсқа + BCH(18,6), генератор 0x1F25."""
+    rem = v
+    for _ in range(12):
+        rem = (rem << 1) ^ ((rem >> 11) * 0x1F25)
+    return (v << 12) | rem
 
 
 def qr_matrix(text: str) -> list[list[int]]:
-    """URL/мәтінді QR матрицасына айналдыру. Қайтарады: size×size (1=қара, 0=ақ)."""
+    """URL/мәтінді QR матрицасына айналдыру (V1–V13, ECC-L). Қайтарады: size×size (1=қара, 0=ақ)."""
     data = text.encode("utf-8")
     v = _pick_version(len(data))
-    total, ecc_n, data_n, _cap = _QR_L[v]
+    ecc_n, groups = _QR_L_BLOCKS[v]
+    data_n = _data_codewords(v)
     size = 17 + 4 * v
 
-    # --- деректер биттер тізбегі: режим(0100) + ұзындық(8 бит) + байттар ---
+    # --- деректер биттер тізбегі: режим(0100) + ұзындық + байттар ---
     bits: list[int] = [0, 1, 0, 0]
-    for i in range(7, -1, -1):
+    cc = _cc_bits(v)
+    for i in range(cc - 1, -1, -1):
         bits.append((len(data) >> i) & 1)
     for byte in data:
         for i in range(7, -1, -1):
@@ -309,8 +338,23 @@ def qr_matrix(text: str) -> list[list[int]]:
     while len(codewords) < data_n:
         codewords.append(pad[k % 2])
         k += 1
-    ecc = _rs_ecc(codewords, ecc_n)
-    allcw = codewords + ecc
+
+    # --- блоктарға бөлу, әр блокқа RS, сосын бағаналап интерливтеу ---
+    blocks: list[list[int]] = []
+    pos = 0
+    for count, dlen in groups:
+        for _ in range(count):
+            blocks.append(codewords[pos:pos + dlen])
+            pos += dlen
+    eccs = [_rs_ecc(b, ecc_n) for b in blocks]
+    allcw: list[int] = []
+    for i in range(max(len(b) for b in blocks)):
+        for b in blocks:
+            if i < len(b):
+                allcw.append(b[i])
+    for i in range(ecc_n):
+        for e in eccs:
+            allcw.append(e[i])
 
     # --- матрица дайындау ---
     m = [[None] * size for _ in range(size)]  # type: ignore
@@ -340,15 +384,28 @@ def qr_matrix(text: str) -> list[list[int]]:
     # dark module
     m[size - 8][8] = 1
     reserved[size - 8][8] = True
-    # alignment pattern (V2–5)
-    ac = _ALIGN[v]
-    if ac is not None:
-        for dr in range(-2, 3):
-            for dc in range(-2, 3):
-                r, c = ac + dr, ac + dc
-                ring = max(abs(dr), abs(dc))
-                m[r][c] = 1 if ring != 1 else 0
-                reserved[r][c] = True
+    # туралау үлгілері (V2+): барлық центр жұптары, іздеу үлгілерімен қабаттасатындарынан басқа
+    centers = _ALIGN_POS[v]
+    last = len(centers) - 1
+    for i, ar in enumerate(centers):
+        for j, ac in enumerate(centers):
+            if (i, j) in ((0, 0), (0, last), (last, 0)):
+                continue
+            for dr in range(-2, 3):
+                for dc in range(-2, 3):
+                    ring = max(abs(dr), abs(dc))
+                    m[ar + dr][ac + dc] = 1 if ring != 1 else 0
+                    reserved[ar + dr][ac + dc] = True
+    # нұсқа ақпараты (V7+): 6×3 екі блок
+    if v >= 7:
+        vb = _version_bits(v)
+        for i in range(18):
+            bit = (vb >> i) & 1
+            a, b = size - 11 + i % 3, i // 3
+            m[a][b] = bit
+            m[b][a] = bit
+            reserved[a][b] = True
+            reserved[b][a] = True
     # format info аймағын резервтеу
     for i in range(9):
         for (r, c) in [(8, i), (i, 8)]:
