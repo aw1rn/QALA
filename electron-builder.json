@@ -12,12 +12,22 @@
     {
       "from": "python-server",
       "to": "python-server",
-      "filter": ["**/*", "!**/__pycache__/**", "!data/**", "!**/*.pyc"]
+      "filter": [
+        "**/*",
+        "!**/__pycache__/**",
+        "!data/**",
+        "!**/*.pyc",
+        "!**/.env",
+        "!**/.env.*",
+        "!**/*.env"
+      ]
     },
     {
       "from": "python-embed",
       "to": "python",
-      "filter": ["**/*"]
+      "filter": [
+        "**/*"
+      ]
     }
   ],
   "extraMetadata": {
@@ -27,7 +37,9 @@
     "target": [
       {
         "target": "nsis",
-        "arch": ["x64"]
+        "arch": [
+          "x64"
+        ]
       }
     ],
     "icon": "public/pwa-512x512.png"
