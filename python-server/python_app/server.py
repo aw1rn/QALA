@@ -45,6 +45,11 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any
 
+# Windows .exe ішіндегі embeddable Python `._pth` режимінде скрипт қалтасын
+# sys.path-қа автоматты ҚОСПАЙДЫ, сондықтан жергілікті модульдер (qala_system т.б.)
+# табылмай, сервер іске қосылмай қалады. Қолмен қосамыз — бұл барлық ортада қауіпсіз.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 import apartments_seed
 import qala_assistant
 import geocoder

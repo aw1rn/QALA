@@ -694,8 +694,6 @@ export default function App() {
     { id: 'uy', label: 'Үй', icon: Building2, tint: 'text-emerald-700' },
     { id: 'market', label: 'Market', icon: ShoppingBag, tint: 'text-orange-500' },
     { id: 'delivery', label: 'Delivery', icon: Package, tint: 'text-amber-700' },
-    { id: 'qino', label: 'Afisha', icon: Film, tint: 'text-rose-500' },
-    { id: 'tv', label: 'Qala TV', icon: Tv, tint: 'text-indigo-600' },
     { id: 'music', label: 'Music', icon: Music, tint: 'text-sky-600' },
     { id: 'sport', label: 'Sport', icon: Activity, tint: 'text-emerald-600' },
     { id: 'sheshim', label: 'Шешім', icon: Scale, tint: 'text-slate-700 dark:text-slate-300' },
@@ -718,9 +716,7 @@ export default function App() {
       { id: 'market', label: 'Market', icon: ShoppingBag },
       { id: 'delivery', label: 'Delivery', icon: Package },
       { id: 'info', label: uiLang === 'en' ? 'FX · eGov' : 'Валюты · eGov', icon: Coins },
-      { id: 'tv', label: 'Qala TV', icon: Tv },
       { id: 'admin', label: uiLang === 'en' ? 'Admin' : 'Админка', icon: ShieldCheck },
-      { id: 'qino', label: 'Qino', icon: Film },
       { id: 'ai', label: 'Qala AI', icon: Sparkles },
       { id: 'wallet', label: 'Wallet', icon: Wallet },
       { id: 'offline', label: uiLang === 'en' ? 'Offline' : 'Офлайн', icon: HardDrive },
@@ -1236,9 +1232,7 @@ export default function App() {
                     { id: 'uy', label: 'Qala Үй' },
                     { id: 'market', label: 'Market' },
                     { id: 'delivery', label: 'Delivery' },
-                    { id: 'tv', label: 'Qala TV' },
                     { id: 'admin', label: 'Админка' },
-                    { id: 'qino', label: 'Qino' },
                     { id: 'ai', label: 'Qala AI' },
                     { id: 'wallet', label: 'Wallet' },
                   ] as const
@@ -2295,7 +2289,6 @@ export default function App() {
           [
             { id: 'dashboard', label: t.cityTab, icon: LayoutGrid },
             { id: 'map', label: t.mapTab, icon: Compass },
-            { id: 'tv', label: 'Qala TV', icon: Tv },
             { id: 'food', label: 'Food', icon: Utensils },
           ] as const
         ).map((tab) => {

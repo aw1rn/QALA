@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- QALA көлік-дэшборд стилі: көк→күлгін градиент + ашық шыны -->
+    <color name="bg_base">#0A0F1F</color>
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_dim">#AEB7CE</color>
+    <color name="accent">#F97316</color>
+    <color name="accent2">#8B5CF6</color>
+
+    <!-- Ашық шыны плитка (тор) -->
+    <color name="tile">#1FFFFFFF</color>
+    <color name="tile_press">#33FFFFFF</color>
+    <color name="glass_border">#2BFFFFFF</color>
+
+    <!-- Сол жақ рейл панелі -->
+    <color name="rail">#17FFFFFF</color>
+    <color name="rail_border">#24FFFFFF</color>
+
+    <!-- Белсенді жол (оранж пилюля) -->
+    <color name="active">#F97316</color>
+
+    <color name="transparent">#00000000</color>
+</resources>

@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="400dp" android:height="300dp" android:viewportWidth="400" android:viewportHeight="300">
+  <path android:fillColor="#0E1526" android:pathData="M0,0 h400 v300 h-400 z"/>
+  <!-- көше торы -->
+  <path android:strokeColor="#1EFFFFFF" android:strokeWidth="2" android:pathData="M60,0 V300 M150,0 V300 M250,0 V300 M330,0 V300 M0,70 H400 M0,150 H400 M0,230 H400"/>
+  <!-- неон маршрут -->
+  <path android:strokeColor="#2DD4FF" android:strokeWidth="9" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M200,300 L200,170 C200,120 150,120 150,90 L150,40"/>
+  <path android:strokeColor="#38BDF8" android:strokeWidth="3" android:strokeLineCap="round"
+        android:pathData="M200,300 L200,170 C200,120 150,120 150,90 L150,40"/>
+  <!-- бағыт көрсеткіші -->
+  <path android:fillColor="#F97316" android:pathData="M200,150 L216,182 L200,174 L184,182 Z"/>
+</vector>

@@ -22,3 +22,22 @@ data/qala.db*
 __pycache__/
 *.pyc
 .venv/
+
+# Жиналған лаунчер APK (build артефакты — git-ке салынбайды)
+/QALA-Drive-launcher.apk
+/QALA-Drive-preview.png
+/QALA-Drive-preview-qala.png
+/QALA-Drive-dashboard.png
+/QALA-Drive-neon.png
+/QALA-Drive-livemap.png
+/QALA-Veo-storyboard.md
+/QALA-video-plan.md
+/QALA-diagram-*.png
+/QALA-presentation.mp4
+/*.mp4
+/QALA-Kling-prompts.md
+/QALA-voiceover-timing.txt
+/release-exe/
+/python-embed/
+/QALA-Windows-portable.zip
+/*.zip

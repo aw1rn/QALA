@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QALA көлік-дэшборд фоны: терең көк + күлгін/көк радиалды жарықтар -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Негізгі терең көк -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/bg_base" />
+        </shape>
+    </item>
+
+    <!-- Көк жарық — сол жоғарғы -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.12"
+                android:centerY="0.14"
+                android:gradientRadius="640dp"
+                android:startColor="#452563EB"
+                android:endColor="#002563EB" />
+        </shape>
+    </item>
+
+    <!-- Күлгін жарық — орта/оң -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.62"
+                android:centerY="0.30"
+                android:gradientRadius="720dp"
+                android:startColor="#558B5CF6"
+                android:endColor="#008B5CF6" />
+        </shape>
+    </item>
+
+    <!-- Қызғылт-күлгін — оң жоғарғы -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.95"
+                android:centerY="0.10"
+                android:gradientRadius="520dp"
+                android:startColor="#38C026D3"
+                android:endColor="#00C026D3" />
+        </shape>
+    </item>
+</layer-list>

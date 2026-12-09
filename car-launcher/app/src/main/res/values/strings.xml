@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">QALA Drive</string>
+    <string name="all_apps">Қолданбалар</string>
+    <string name="show_all">Барлығы</string>
+    <string name="back_home">Басты бет</string>
+    <string name="pinned">Бекітілген</string>
+    <string name="pin_hint">Бекіту үшін ұстап тұрыңыз</string>
+    <string name="no_pinned">Иконканы ұстап тұрып осында бекітіңіз</string>
+    <string name="nav_title">Навигация</string>
+    <string name="nav_open">Картаны ашу</string>
+    <string name="np_idle">Музыка ойнатылмай тұр</string>
+    <string name="np_grant">Музыканы көрсету үшін рұқсат беріңіз</string>
+    <string name="np_grant_btn">Рұқсат беру</string>
+</resources>

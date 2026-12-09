@@ -1,0 +1,62 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+// Google Maps кілті — local.properties (MAPS_API_KEY=...) немесе ortaдан алынады.
+// Ешқашан git-ке салынбайды; манифестке placeholder арқылы енгізіледі.
+def mapsApiKey = ""
+def lp = rootProject.file("local.properties")
+if (lp.exists()) {
+    def props = new Properties()
+    props.load(new FileInputStream(lp))
+    mapsApiKey = props.getProperty("MAPS_API_KEY", "")
+}
+if (!mapsApiKey) mapsApiKey = System.getenv("MAPS_API_KEY") ?: ""
+
+android {
+    namespace 'kz.qala.launcher'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "kz.qala.launcher"
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+        resConfigs "kk", "ru", "en"
+        manifestPlaceholders = [MAPS_API_KEY: mapsApiKey]
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix ".debug"
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Қоймалауға (sign) өз кілтіңізді жалғаңыз; әзірге debug-signing арқылы тексеруге болады.
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+    buildFeatures {
+        viewBinding false
+        buildConfig false
+    }
+}
+
+dependencies {
+    // Ең минимум — WebView/Compose/appcompat жоқ. RAM аз жейді.
+    implementation 'androidx.core:core-ktx:1.13.1'
+    implementation 'androidx.recyclerview:recyclerview:1.3.2'
+    // Тірі Google картасы (Lite Mode — жеңіл, статикалық рендер)
+    implementation 'com.google.android.gms:play-services-maps:18.2.0'
+}
