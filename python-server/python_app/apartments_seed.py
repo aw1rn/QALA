@@ -7,7 +7,10 @@ krisha.kz бұлттан/боттан қорғалған, сондықтан х�
 """
 from __future__ import annotations
 
+import json
+import math
 import random
+from pathlib import Path
 import re
 from datetime import datetime, timedelta
 from typing import Any, Callable
@@ -22,8 +25,73 @@ AREA = {1: (34, 46), 2: (52, 70), 3: (75, 98), 4: (105, 140)}
 _STREET_OK = re.compile(r"(улица|проспект|көшесі|даңғылы|шоссе|бульвар)", re.I)
 
 
+# ---------------------------------------------------------------------------
+# НАҚТЫ хабарландырулар (QalaKarta / Qala Үй жиынтығы, kn.kz, 2026-11-13).
+# Координаттар Бәйтеректен (51.1283, 71.4305) метрмен берілген (x — шығысқа,
+# y — оңтүстікке) — QalaKarta-ның Projection класымен бірдей формула.
+# ---------------------------------------------------------------------------
+REAL_FILE = Path(__file__).resolve().parent / "assets" / "homes_seed.json"
+LAT0, LON0 = 51.1283, 71.4305
+M_PER_DEG_LAT = 111320.0
+M_PER_DEG_LON = 111320.0 * math.cos(math.radians(LAT0))
+DEAL_TYPE = {"rent": "Аренда", "daily": "Посуточно", "sale": "Продажа"}
+
+
+def xy_to_latlon(x: float, y: float) -> tuple[float, float]:
+    return LAT0 - y / M_PER_DEG_LAT, LON0 + x / M_PER_DEG_LON
+
+
+def ensure_url_column(conn) -> None:
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(apartments)").fetchall()}
+    if "url" not in cols:
+        conn.execute("ALTER TABLE apartments ADD COLUMN url TEXT NOT NULL DEFAULT ''")
+
+
+def seed_real_listings(conn, nearest_district: Callable[[float, float], str], district_names: dict[str, str]) -> int:
+    """Нақты хабарландыруларды (бағасы, ауданы, қабаты, сілтемесі бар) бір рет жүктейді.
+    Бұрынғы үлгі жазбаларды (қолмен қосылмағандарын) алып тастайды."""
+    ensure_url_column(conn)
+    if not REAL_FILE.exists():
+        return -1
+    if conn.execute("SELECT COUNT(*) FROM apartments WHERE id LIKE 'kn-%'").fetchone()[0]:
+        return 0
+    conn.execute("DELETE FROM apartments WHERE source = ? AND is_custom = 0", (SOURCE,))
+    items = json.loads(REAL_FILE.read_text(encoding="utf-8"))
+    rows = 0
+    for h in items:
+        deal = DEAL_TYPE.get(str(h.get("deal") or ""))
+        price = int(h.get("price_num") or 0)
+        if not deal or price <= 0:
+            continue
+        lat, lng = xy_to_latlon(float(h["x"]), float(h["y"]))
+        if not (51.0 < lat < 51.3 and 71.2 < lng < 71.7):
+            continue
+        found = str(h.get("found") or "")
+        added = f"{found[8:10]}.{found[5:7]}.{found[0:4]}" if len(found) == 10 else datetime.now().strftime("%d.%m.%Y")
+        src = str(h.get("src") or "kn.kz")
+        note = str(h.get("note") or "").strip()
+        desc = f"Нақты хабарландыру ({src}, {found}). Толық ақпарат пен байланыс — түпнұсқа сілтемеде." + (f" {note}" if note else "")
+        floor = str(h.get("floor") or "")
+        conn.execute(
+            "INSERT OR IGNORE INTO apartments (id, title, rent_type, rooms, area, floor, price, address, district, source, lat, lng, "
+            "added_at, is_favorite, is_hidden, is_custom, description, url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?)",
+            (
+                "kn-" + str(h["id"]).removeprefix("kn"), str(h.get("title") or "Пәтер"), deal, int(h.get("rooms") or 1),
+                float(h.get("area") or 0), (floor + " эт.") if floor and "эт" not in floor else floor, price,
+                str(h.get("addr") or ""), district_names.get(nearest_district(lat, lng), ""), src, round(lat, 6), round(lng, 6),
+                added, desc, str(h.get("url") or ""),
+            ),
+        )
+        rows += 1
+    conn.commit()
+    return rows
+
+
 def seed_apartments(conn, store_loader: Callable[[], dict[str, Any]], nearest_district: Callable[[float, float], str],
                     district_names: dict[str, str]) -> int:
+    real = seed_real_listings(conn, nearest_district, district_names)
+    if real >= 0:  # нақты жиынтық бар — үлгілер керек емес
+        return real
     if conn.execute("SELECT COUNT(*) FROM apartments WHERE source = ?", (SOURCE,)).fetchone()[0]:
         return 0
     store = store_loader()

@@ -1244,6 +1244,7 @@ class QalaPythonHandler(BaseHTTPRequestHandler):
                             "isHidden": bool(r["is_hidden"]),
                             "isCustom": bool(r["is_custom"]),
                             "description": r["description"],
+                            "url": r["url"] if "url" in r.keys() else "",
                         }
                         for r in rows
                     ]
