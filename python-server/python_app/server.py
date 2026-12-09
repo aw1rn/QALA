@@ -3676,9 +3676,12 @@ def bootstrap() -> None:
 def main() -> None:
     bootstrap()
     host = os.environ.get("HOST", "127.0.0.1")
-    server = ThreadingHTTPServer((host, PORT), QalaPythonHandler)
+    # PORT модуль жүктелгенде оқылады, ал .env кейін (bootstrap-та) жүктеледі —
+    # сондықтан .env-тегі PORT-ты осында қайта оқимыз.
+    port = int(os.environ.get("PORT", PORT))
+    server = ThreadingHTTPServer((host, port), QalaPythonHandler)
     shown = "localhost" if host in ("127.0.0.1", "0.0.0.0") else host
-    print(f"QALA Python-сервер запущен на http://{shown}:{PORT} (БД: {DB_PATH})")
+    print(f"QALA Python-сервер запущен на http://{shown}:{port} (БД: {DB_PATH})")
     if host == "0.0.0.0":
         print("Внимание: сервер доступен всей локальной сети (HOST=0.0.0.0).")
     try:
