@@ -2,20 +2,35 @@
 # Если сервис "qala" уже создан раньше — после пуша этого файла откройте его Blueprint
 # в Render и нажмите "Manual Sync", чтобы Render создал второй, новый сервис "qala-python".
 services:
-  # Старый сервер (Node/Express, src/server.ts) — отдаёт текущий сайт на Pages.
+  # Бұрынғы "qala" сервисі енді де ЖАҢА Python серверін іске қосады (qala-python-мен бірдей),
+  # сондықтан qala.onrender.com мен qala-python.onrender.com бір нұсқаны көрсетеді.
+  # runtime өзгертілмеді (бар сервистің runtime-ын Render ауыстырмайды) — Render-дің
+  # native суретінде python3 бар.
   - type: web
     name: qala
     runtime: node
     plan: free
-    buildCommand: npm ci && npm run build
-    startCommand: npm start
+    buildCommand: echo "python_app тек стандартты кітапхананы қолданады — орнататын ештеңе жоқ"
+    startCommand: python3 python-server/python_app/server.py
     healthCheckPath: /api/health
     envVars:
-      - key: NODE_VERSION
-        value: "22"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: QALA_ENV
+        value: "production"
+      - key: QALA_ADMIN_EMAIL
+        sync: false
+      - key: QALA_ADMIN_PASSWORD
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: TOMTOM_API_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
         sync: false
 
   # Новый сервер (чистый Python, без зависимостей) из QALA-Windows.zip — обслуживает
