@@ -37,3 +37,7 @@ __pycache__/
 /*.mp4
 /QALA-Kling-prompts.md
 /QALA-voiceover-timing.txt
+/release-exe/
+/python-embed/
+/QALA-Windows-portable.zip
+/*.zip
