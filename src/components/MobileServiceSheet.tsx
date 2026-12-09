@@ -57,10 +57,8 @@ const SERVICE_GROUPS: Array<{ group: string; items: ServiceItem[] }> = [
     ],
   },
   {
-    group: 'ТВ, кино и досуг',
+    group: 'Музыка и досуг',
     items: [
-      { id: 'tv', label: 'Qala TV', sub: 'Казахстанское ТВ', icon: Tv, tint: 'text-rose-600' },
-      { id: 'qino', label: 'Qino', sub: 'Фильмы и афиша', icon: Film, tint: 'text-pink-600' },
       { id: 'music', label: 'Music · Radio', sub: 'Эфир Астаны', icon: Music, tint: 'text-indigo-600' },
       { id: 'sport', label: 'Sport', sub: 'Бег и велосипед', icon: Activity, tint: 'text-emerald-600' },
     ],
