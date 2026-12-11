@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Qala App — экосистема города Астана</title>
+<meta name="description" content="Qala App: все сервисы QALA в одном месте — карта, жильё, маркет, доставка, ТВ, кино, Qala Pay и Qala AI. Пять вариантов интерфейса.">
+<meta name="theme-color" content="#0E1726">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&family=Playfair+Display:wght@600;700&family=Unbounded:wght@500;700&display=swap&subset=cyrillic">
+<style>
+:root{--maxw:1200px}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--fg);transition:background .35s,color .35s;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img{display:block;max-width:100%}
+button{font:inherit;color:inherit}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 24px}
+h1,h2,h3{font-family:var(--head);margin:0;letter-spacing:var(--track,-0.01em)}
+.muted{color:var(--muted)}
+.eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;color:var(--accent-text)}
+
+/* ---------- Themes ---------- */
+[data-v="orbit"]{--bg:#0E1726;--fg:#EEF1F6;--muted:#AEB9CB;--card:#16223A;--card2:#1C2A45;--line:#2C3B53;--accent:#E8B65A;--accent-fg:#0E1726;--accent-text:#E8B65A;--head:Unbounded,Inter,sans-serif;--r:18px;--pill:999px}
+[data-v="fortress"]{--bg:#EDE8DF;--fg:#1B1A17;--muted:#5A544B;--card:#FBF8F3;--card2:#D9CFBF;--line:#CFC5B4;--accent:#1F3A5F;--accent-fg:#F4EFE6;--accent-text:#8A6A2A;--head:Manrope,Inter,sans-serif;--r:20px;--pill:12px}
+[data-v="layers"]{--bg:#F6F7F5;--fg:#111815;--muted:#4A5650;--card:#FFFFFF;--card2:#DCEDE7;--line:#CFDCD6;--accent:#0B6E5F;--accent-fg:#FFFFFF;--accent-text:#0B6E5F;--head:Manrope,Inter,sans-serif;--r:14px;--pill:10px}
+[data-v="network"]{--bg:#111111;--fg:#F2F2F2;--muted:#ABABAB;--card:#1B1B1B;--card2:#262626;--line:#343434;--accent:#FF8A3D;--accent-fg:#111111;--accent-text:#FF8A3D;--head:Unbounded,Inter,sans-serif;--r:16px;--pill:10px}
+[data-v="editorial"]{--bg:#FBFAF7;--fg:#1A1814;--muted:#57524A;--card:#FFFFFF;--card2:#F1EDE5;--line:#1A1814;--accent:#1A1814;--accent-fg:#FBFAF7;--accent-text:#7A2E1F;--head:'Playfair Display',Georgia,serif;--r:0px;--pill:0px;--track:-0.02em}
+
+/* ---------- Top bar ---------- */
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:16px;min-height:68px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:var(--head);font-weight:700;font-size:20px;letter-spacing:.04em}
+.logo-mark{width:34px;height:34px;border-radius:10px;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center}
+[data-v="editorial"] .logo-mark{border-radius:0}
+.variants{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:calc(var(--pill) + 4px);margin-left:auto;overflow-x:auto;max-width:100%}
+.variants button{border:0;background:transparent;min-height:40px;padding:0 14px;border-radius:var(--pill);cursor:pointer;font-size:14px;font-weight:500;white-space:nowrap;color:var(--muted)}
+.variants button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+.variants button:focus-visible,.btn:focus-visible,.svc:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:var(--pill);text-decoration:none;font-weight:600;border:1px solid transparent;cursor:pointer}
+.btn-primary{background:var(--accent);color:var(--accent-fg)}
+.btn-ghost{border-color:var(--line);color:var(--fg);background:transparent}
+[data-v="orbit"] .btn-primary{background:#E8B65A}
+.top .btn{min-height:44px}
+
+/* ---------- Hero ---------- */
+.hero{padding:56px 0 40px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:48px;align-items:center}
+.hero h1{font-size:clamp(36px,5vw,60px);line-height:1.04;font-weight:700}
+.hero p.lead{font-size:18px;line-height:1.55;margin:20px 0 28px;max-width:46ch}
+.hero .actions{display:flex;gap:12px;flex-wrap:wrap}
+[data-v="editorial"] .hero-grid{grid-template-columns:1fr}
+[data-v="editorial"] .hero h1{font-size:clamp(44px,8vw,96px);line-height:.98;max-width:14ch}
+[data-v="fortress"] .hero-grid,[data-v="layers"] .hero-grid{grid-template-columns:minmax(0,4fr) minmax(0,8fr)}
+.diagram{position:relative}
+
+/* Orbit */
+.orbit{position:relative;width:100%;max-width:620px;aspect-ratio:1;margin:0 auto}
+.orbit .ring{position:absolute;border-radius:50%;border:1px solid var(--line)}
+.orbit .ring.outer{inset:2%;border-style:dashed}
+.orbit .ring.inner{inset:20%}
+.orbit .core{position:absolute;left:50%;top:50%;width:26%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:var(--accent);color:var(--accent-fg);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 0 0 14px color-mix(in srgb,var(--accent) 14%,transparent);text-decoration:none}
+.orbit .core b{font-family:var(--head);font-size:clamp(16px,2.4vw,26px)}
+.orbit .core span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+.orbit .node{position:absolute;transform:translate(-50%,-50%);min-height:40px;padding:0 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;font-size:13px;font-weight:600;white-space:nowrap;text-decoration:none}
+.orbit .node.out{background:var(--bg);border-style:dashed;color:var(--muted);font-weight:500}
+.orbit .node:hover{border-color:var(--accent);color:var(--fg)}
+
+/* Bento */
+.bento{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.bento .tile{background:var(--card);border-radius:var(--r);padding:18px;min-height:120px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;text-decoration:none;transition:transform .15s}
+.bento .tile:hover{transform:translateY(-2px)}
+.bento .tile.big{grid-column:span 2;grid-row:span 2;background:var(--accent);color:var(--accent-fg);padding:26px}
+.bento .tile.big h3{font-size:34px}
+.bento .tile.alt{background:var(--card2)}
+.bento .tile h3{font-size:18px}
+.bento .tile small{font-size:13px;color:var(--muted)}
+.bento .tile.big small{color:color-mix(in srgb,var(--accent-fg) 80%,transparent);font-size:15px}
+.bento .ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--card2);color:var(--accent)}
+.bento .tile.big .ico{background:color-mix(in srgb,var(--accent-fg) 15%,transparent);color:var(--accent-fg)}
+
+/* Layers */
+.layers{display:flex;flex-direction:column;gap:10px}
+.layer{border-radius:var(--r);padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.layer .lbl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;opacity:.8}
+.layer h3{font-size:22px}
+.layer .chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.layer .chips a{font-size:13px;padding:6px 10px;border-radius:8px;text-decoration:none;background:color-mix(in srgb,currentColor 10%,transparent)}
+.layer .chips a:hover{background:color-mix(in srgb,currentColor 18%,transparent)}
+.layer.l4{margin:0 9%;background:var(--card);border:1px dashed #8FA89E}
+.layer.l3{margin:0 6%;background:#DCEDE7}
+.layer.l2{margin:0 3%;background:#8FC7B6;color:#0F2A22}
+.layer.l1{background:#0B3D34;color:#EAF5F1;padding:24px 22px}
+[data-v="layers"] .layer.l3,[data-v="layers"] .layer.l4{color:#111815}
+
+/* Network */
+.net{position:relative;width:100%;aspect-ratio:7/5}
+.net svg{position:absolute;inset:0;width:100%;height:100%}
+.net line{stroke:var(--line);stroke-width:1.2}
+.net .n{position:absolute;transform:translate(-50%,-50%);border-radius:12px;padding:10px 14px;text-decoration:none;background:var(--card2);border:1px solid #555;min-width:110px}
+.net .n b{display:block;font-family:var(--head);font-size:14px}
+.net .n span{font-size:12px;color:var(--muted)}
+.net .n.core{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.net .n.core span{color:#3A2410}
+.net .n.out{background:var(--bg);border-style:dashed;border-color:#7A7A7A}
+.net .n:hover{border-color:var(--accent)}
+
+/* Editorial */
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;margin-top:40px}
+.col{border-top:1px solid var(--line);padding-top:14px}
+.col .num{font-family:var(--head);font-size:40px;color:var(--accent-text)}
+.col h3{font-family:Inter,sans-serif;font-size:18px;font-weight:600;margin:6px 0 10px;letter-spacing:0}
+.col ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.col a{text-decoration:none;font-size:15px;color:var(--muted)}
+.col a:hover{color:var(--fg);text-decoration:underline}
+
+/* ---------- Sections ---------- */
+section.block{padding:40px 0}
+.sec-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+.sec-head h2{font-size:clamp(24px,3vw,34px)}
+[data-v="editorial"] .sec-head{border-bottom:2px solid var(--line);padding-bottom:12px}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;min-height:128px;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+[data-v="fortress"] .stat,[data-v="layers"] .stat{border-color:transparent}
+[data-v="editorial"] .stat{border:0;border-top:1px solid var(--line);background:transparent;padding:14px 0 0}
+.stat .k{font-size:13px;color:var(--muted);font-weight:500}
+.stat .v{font-family:var(--head);font-size:28px;font-weight:700;line-height:1.1}
+.stat .s{font-size:13px;color:var(--muted)}
+.skel{display:inline-block;width:70%;height:1em;border-radius:6px;background:color-mix(in srgb,var(--fg) 10%,transparent);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.4}}
+.rail{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(160px,180px);gap:14px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x mandatory}
+.card{scroll-snap-align:start;text-decoration:none;display:flex;flex-direction:column;gap:8px}
+.card .poster{aspect-ratio:2/3;border-radius:var(--r);overflow:hidden;background:var(--card2)}
+.card .poster img{width:100%;height:100%;object-fit:cover}
+.card b{font-size:15px;line-height:1.3}
+.card small{font-size:13px;color:var(--muted)}
+.news{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.news a{display:block;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+[data-v="editorial"] .news a{border:0;border-top:1px solid var(--line);background:transparent;padding:14px 0}
+.news a:hover b{text-decoration:underline}
+.news b{display:block;font-size:16px;line-height:1.35;margin-bottom:6px}
+.news small{font-size:13px;color:var(--muted)}
+.empty{color:var(--muted);font-size:15px;padding:12px 0}
+footer{border-top:1px solid var(--line);padding:28px 0 40px;margin-top:24px;font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+/* ---------- Responsive ---------- */
+@media (max-width:960px){
+  .hero-grid,[data-v="fortress"] .hero-grid,[data-v="layers"] .hero-grid{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cols{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:640px){
+  .wrap{padding:0 16px}
+  .hero{padding:32px 0 24px}
+  .bento{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .news{grid-template-columns:1fr}
+  .orbit .node{font-size:11px;padding:0 9px;min-height:32px}
+  .net{aspect-ratio:auto;display:flex;flex-wrap:wrap;gap:8px}
+  .net svg{display:none}
+  .net .n{position:static;transform:none;flex:1 1 140px}
+  .layer.l2,.layer.l3,.layer.l4{margin:0}
+  .layer .chips{justify-content:flex-start}
+  .logo span.full{display:none}
+  .top .btn{margin-left:auto}
+  .variants{order:3;width:100%;margin-left:0}
+  .orbit{width:calc(100% - 64px)}
+  .stat .v{font-size:22px}
+  .stat{min-height:112px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-v="orbit">
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="/app/" aria-label="Qala App — главная">
+      <span class="logo-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 21V9l3-2v3l3-2v3l3-3 3 3V8l3 2V7l3 2v12z"/><path d="M10 21v-5h4v5"/></svg></span>
+      <span>QALA <span class="full">App</span></span>
+    </a>
+    <nav class="variants" aria-label="Вариант интерфейса" id="variants"></nav>
+    <a class="btn btn-primary" href="/">Войти</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap hero-grid" id="hero">
+      <div>
+        <div class="eyebrow" id="eyebrow">Экосистема QALA</div>
+        <h1 id="headline" style="margin-top:14px">Одно ядро. Весь город вокруг.</h1>
+        <p class="lead muted" id="lead">Карта, жильё, маркет, доставка, ТВ, кино, Qala Pay и Qala AI работают на одном аккаунте — настроили один раз, пользуетесь везде.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="/">Открыть QALA</a>
+          <a class="btn btn-ghost" href="#live">Астана сейчас</a>
+        </div>
+      </div>
+      <div class="diagram" id="diagram" aria-label="Карта сервисов QALA"></div>
+    </div>
+  </section>
+
+  <section class="block" id="live">
+    <div class="wrap">
+      <div class="sec-head"><h2>Астана сейчас</h2><span class="muted" id="updated">Обновляется…</span></div>
+      <div class="stats" id="stats"></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="wrap">
+      <div class="sec-head"><h2>Сегодня в кино</h2><a class="muted" href="/">Все сеансы в Qino →</a></div>
+      <div class="rail" id="movies"></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="wrap">
+      <div class="sec-head"><h2>Афиша событий</h2><a class="muted" href="/">Больше в City Info →</a></div>
+      <div class="rail" id="events"></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="wrap">
+      <div class="sec-head"><h2>Новости</h2></div>
+      <div class="news" id="news"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© QALA · Астана</span>
+    <span class="muted">Пять вариантов интерфейса — выбор сохраняется на этом устройстве.</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  var APP = '/';
+  var GROUPS = [
+    { id: 'core', name: 'Qala Core', sub: 'Аккаунт, Qala Pay, Qala AI', items: [
+      { n: 'Qala ID', d: 'Один вход везде' }, { n: 'Qala Pay', d: 'Кошелёк и платежи' }, { n: 'Qala AI', d: 'Городской ассистент' } ] },
+    { id: 'city', name: 'Город', sub: 'Карта, пробки, справка', items: [
+      { n: 'Карта', d: 'Маршруты по Астане' }, { n: 'Пробки', d: 'Трафик онлайн' }, { n: 'City Info', d: 'Справка и афиша' } ] },
+    { id: 'life', name: 'Жизнь', sub: 'Жильё, покупки, доставка', items: [
+      { n: 'Qala Үй', d: 'Аренда и продажа' }, { n: 'Market', d: 'Объявления' }, { n: 'Delivery', d: 'Курьеры и маршруты' }, { n: 'Food', d: 'Еда и рестораны' } ] },
+    { id: 'fun', name: 'Досуг', sub: 'ТВ, кино, музыка, спорт', items: [
+      { n: 'Qala TV', d: 'Телеканалы онлайн' }, { n: 'Qino', d: 'Киноафиша и билеты' }, { n: 'Music & Sport', d: 'Радио и спорт' } ] }
+  ];
+  var ALL = [];
+  GROUPS.forEach(function (g) { g.items.forEach(function (it) { ALL.push({ n: it.n, d: it.d, g: g.id }); }); });
+
+  var VARIANTS = [
+    { id: 'orbit', name: 'Orbit', eyebrow: 'Экосистема QALA', h: 'Одно ядро. Весь город вокруг.', theme: '#0E1726' },
+    { id: 'fortress', name: 'Fortress', eyebrow: 'Qala — значит крепость', h: 'Надёжно, как крепость. Открыто, как город.', theme: '#EDE8DF' },
+    { id: 'layers', name: 'Layers', eyebrow: 'QALA, слой за слоем', h: 'Прочное основание. Свобода наверху.', theme: '#F6F7F5' },
+    { id: 'network', name: 'Network', eyebrow: 'Сеть QALA', h: 'Каждый сервис связан с каждым.', theme: '#111111' },
+    { id: 'editorial', name: 'Editorial', eyebrow: 'QALA · экосистема в четырёх частях', h: 'Цитадель для всего города.', theme: '#FBFAF7' }
+  ];
+
+  function el(tag, attrs, children) {
+    var e = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (k === 'text') e.textContent = attrs[k];
+      else if (k === 'style') e.style.cssText = attrs[k];
+      else e.setAttribute(k, attrs[k]);
+    });
+    (children || []).forEach(function (c) { if (c) e.appendChild(c); });
+    return e;
+  }
+  function link(cls, children, style) {
+    var a = el('a', { 'class': cls, href: APP }, children);
+    if (style) a.style.cssText = style;
+    return a;
+  }
+  function t(s) { return document.createTextNode(s); }
+
+  /* ---------- Diagrams ---------- */
+  function orbit() {
+    var box = el('div', { 'class': 'orbit' }, [el('div', { 'class': 'ring outer' }), el('div', { 'class': 'ring inner' })]);
+    var core = link('core', [el('b', { text: 'Qala' }), el('span', { text: 'Core' })]);
+    box.appendChild(core);
+    var inner = ALL.filter(function (s) { return s.g === 'city' || s.g === 'life'; });
+    var outer = ALL.filter(function (s) { return s.g === 'fun' || s.g === 'core'; });
+    function ring(list, r, cls) {
+      list.forEach(function (s, i) {
+        var a = (i / list.length) * Math.PI * 2 - Math.PI / 2 + (cls ? 0.3 : 0);
+        var x = 50 + r * Math.cos(a), y = 50 + r * Math.sin(a);
+        box.appendChild(link('node' + (cls ? ' ' + cls : ''), [t(s.n)], 'left:' + x.toFixed(2) + '%;top:' + y.toFixed(2) + '%'));
+      });
+    }
+    ring(inner, 30, '');
+    ring(outer, 48, 'out');
+    return box;
+  }
+  var ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  var ICONS = {
+    core: ICON + '<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>',
+    city: ICON + '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
+    life: ICON + '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>',
+    fun: ICON + '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>'
+  };
+  function bento() {
+    var grid = el('div', { 'class': 'bento' });
+    var big = link('tile big', [el('span', { 'class': 'ico' }), el('div', null, [el('h3', { text: 'Qala Core' }), el('small', { text: 'Аккаунт, Qala Pay и Qala AI — в центре каждого сервиса.' })])]);
+    big.querySelector('.ico').innerHTML = ICONS.core;
+    grid.appendChild(big);
+    ALL.filter(function (s) { return s.n !== 'Qala ID'; }).filter(function (s) { return s.g !== 'core'; }).concat(ALL.filter(function (s) { return s.n === 'Qala Pay' || s.n === 'Qala AI'; })).forEach(function (s, i) {
+      var tile = link('tile' + (i % 5 === 4 ? ' alt' : ''), [el('span', { 'class': 'ico' }), el('div', null, [el('h3', { text: s.n }), el('small', { text: s.d })])]);
+      tile.querySelector('.ico').innerHTML = ICONS[s.g];
+      grid.appendChild(tile);
+    });
+    return grid;
+  }
+  function layers() {
+    var box = el('div', { 'class': 'layers' });
+    var order = [['l4', 'Слой 4', GROUPS[3]], ['l3', 'Слой 3', GROUPS[2]], ['l2', 'Слой 2', GROUPS[1]], ['l1', 'Слой 1 · Основание', GROUPS[0]]];
+    order.forEach(function (o) {
+      var chips = el('div', { 'class': 'chips' });
+      o[2].items.forEach(function (it) { chips.appendChild(link('', [t(it.n)])); });
+      box.appendChild(el('div', { 'class': 'layer ' + o[0] }, [
+        el('div', null, [el('div', { 'class': 'lbl', text: o[1] }), el('h3', { text: o[2].name })]), chips
+      ]));
+    });
+    return box;
+  }
+  function network() {
+    var box = el('div', { 'class': 'net' });
+    var P = {
+      core: [50, 50, 'Qala Core', 'ID · Pay · AI', 'core'],
+      map: [24, 24, 'Карта', 'Маршруты', ''], traffic: [8, 50, 'Пробки', 'Онлайн', 'out'],
+      info: [24, 78, 'City Info', 'Справка', ''], uy: [56, 14, 'Qala Үй', 'Жильё', ''],
+      market: [86, 18, 'Market', 'Объявления', 'out'], delivery: [80, 46, 'Delivery', 'Курьеры', ''],
+      food: [92, 74, 'Food', 'Еда', 'out'], tv: [70, 84, 'Qala TV', 'Каналы', ''],
+      qino: [48, 90, 'Qino', 'Кино', 'out']
+    };
+    var E = [['core','map'],['core','info'],['core','uy'],['core','delivery'],['core','tv'],['map','traffic'],['map','uy'],['info','traffic'],['info','qino'],['uy','market'],['delivery','market'],['delivery','food'],['tv','qino'],['tv','food'],['map','info'],['delivery','tv']];
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none');
+    E.forEach(function (e) {
+      var a = P[e[0]], b = P[e[1]], l = document.createElementNS(ns, 'line');
+      l.setAttribute('x1', a[0]); l.setAttribute('y1', a[1]); l.setAttribute('x2', b[0]); l.setAttribute('y2', b[1]);
+      l.setAttribute('vector-effect', 'non-scaling-stroke');
+      svg.appendChild(l);
+    });
+    box.appendChild(svg);
+    Object.keys(P).forEach(function (k) {
+      var p = P[k];
+      box.appendChild(link('n ' + p[4], [el('b', { text: p[2] }), el('span', { text: p[3] })], 'left:' + p[0] + '%;top:' + p[1] + '%'));
+    });
+    return box;
+  }
+  function editorial() {
+    var cols = el('div', { 'class': 'cols' });
+    GROUPS.forEach(function (g, i) {
+      var ul = el('ul');
+      g.items.forEach(function (it) { ul.appendChild(el('li', null, [link('', [t(it.n + ' — ' + it.d)])])); });
+      cols.appendChild(el('div', { 'class': 'col' }, [el('div', { 'class': 'num', text: '0' + (i + 1) }), el('h3', { text: g.name }), ul]));
+    });
+    return cols;
+  }
+  var BUILD = { orbit: orbit, fortress: bento, layers: layers, network: network, editorial: editorial };
+
+  /* ---------- Variant switching ---------- */
+  var nav = document.getElementById('variants');
+  var meta = document.querySelector('meta[name="theme-color"]');
+  function apply(id) {
+    var v = VARIANTS.filter(function (x) { return x.id === id; })[0] || VARIANTS[0];
+    document.body.setAttribute('data-v', v.id);
+    meta.setAttribute('content', v.theme);
+    document.getElementById('eyebrow').textContent = v.eyebrow;
+    document.getElementById('headline').textContent = v.h;
+    var d = document.getElementById('diagram');
+    d.textContent = '';
+    d.appendChild(BUILD[v.id]());
+    Array.prototype.forEach.call(nav.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.id === v.id)); });
+    try { localStorage.setItem('qala-app-variant', v.id); } catch (e) {}
+    var u = new URL(location.href); u.searchParams.set('v', v.id); history.replaceState(null, '', u);
+  }
+  VARIANTS.forEach(function (v, i) {
+    var b = el('button', { type: 'button', 'aria-pressed': 'false', text: (i + 1) + ' · ' + v.name });
+    b.dataset.id = v.id;
+    b.addEventListener('click', function () { apply(v.id); });
+    nav.appendChild(b);
+  });
+  var start = new URLSearchParams(location.search).get('v');
+  if (!start) { try { start = localStorage.getItem('qala-app-variant'); } catch (e) {} }
+  apply(start || 'orbit');
+
+  /* ---------- Live data ---------- */
+  function get(path) {
+    return fetch(path, { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  var stats = document.getElementById('stats');
+  var TILES = [
+    { id: 'weather', k: 'Погода' }, { id: 'rates', k: 'Курс валют' }, { id: 'air', k: 'Качество воздуха' },
+    { id: 'traffic', k: 'Пробки' }, { id: 'prayer', k: 'Намаз' }
+  ];
+  var tileEls = {};
+  TILES.forEach(function (x) {
+    var v = el('div', { 'class': 'v' }, [el('span', { 'class': 'skel' })]);
+    var s = el('div', { 'class': 's', text: ' ' });
+    tileEls[x.id] = { v: v, s: s };
+    stats.appendChild(el('div', { 'class': 'stat' }, [el('div', { 'class': 'k', text: x.k }), v, s]));
+  });
+  function set(id, v, s) { tileEls[id].v.textContent = v; tileEls[id].s.textContent = s || ''; }
+  function fail(id) { set(id, '—', 'Нет данных'); }
+
+  get('/api/weather').then(function (w) {
+    if (w.temperature == null) return fail('weather');
+    set('weather', Math.round(w.temperature) + '°', w.description || '');
+  }).catch(function () { fail('weather'); });
+  get('/api/rates').then(function (r) {
+    var x = r.rates || {};
+    if (!x.USD) return fail('rates');
+    set('rates', '$ ' + x.USD.toFixed(1) + ' ₸', '€ ' + (x.EUR || 0).toFixed(1) + ' · ₽ ' + (x.RUB || 0).toFixed(2));
+  }).catch(function () { fail('rates'); });
+  get('/api/air-quality').then(function (a) {
+    if (a.aqi == null) return fail('air');
+    set('air', 'AQI ' + a.aqi, a.level || '');
+  }).catch(function () { fail('air'); });
+  get('/api/traffic').then(function (tr) {
+    if (tr.cityScore == null) return fail('traffic');
+    set('traffic', tr.cityScore + ' / 10', tr.cityScore >= 7 ? 'Сильные пробки' : tr.cityScore >= 4 ? 'Средняя загрузка' : 'Дороги свободны');
+  }).catch(function () { fail('traffic'); });
+  get('/api/prayer-times').then(function (p) {
+    if (!p.nextPrayer) return fail('prayer');
+    set('prayer', p.nextPrayer.split('·').pop().trim(), 'Следующий: ' + p.nextPrayer.split('·')[0].trim());
+  }).catch(function () { fail('prayer'); });
+  var now = new Date();
+  document.getElementById('updated').textContent = 'на ' + now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+
+  function safeUrl(u) {
+    if (!u) return '';
+    if (u.charAt(0) === '/' && u.charAt(1) !== '/') return u;
+    return /^https:\/\//.test(u) ? u : '';
+  }
+  function posterSrc(u) {
+    var m = /^\/api\/cinema\/poster\?url=(.+)$/.exec(u || '');
+    if (m) { try { u = decodeURIComponent(m[1]); } catch (e) { return ''; } }
+    return /^https:\/\//.test(u || '') ? u : '';
+  }
+  function card(href, img, title, sub) {
+    var poster = el('div', { 'class': 'poster' });
+    var src = posterSrc(img);
+    if (src) {
+      var im = el('img', { src: src, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
+      im.addEventListener('error', function () { im.remove(); });
+      poster.appendChild(im);
+    }
+    var a = el('a', { 'class': 'card', href: safeUrl(href) || APP }, [poster, el('b', { text: title }), el('small', { text: sub })]);
+    if (/^https:/.test(a.getAttribute('href'))) { a.target = '_blank'; a.rel = 'noopener'; }
+    return a;
+  }
+  function empty(box, msg) { box.textContent = ''; box.appendChild(el('p', { 'class': 'empty', text: msg })); }
+
+  var mBox = document.getElementById('movies');
+  get('/api/cinema/afisha').then(function (d) {
+    var list = (d.movies || []).slice(0, 14);
+    if (!list.length) return empty(mBox, 'Сегодня сеансов не найдено.');
+    mBox.textContent = '';
+    list.forEach(function (m) {
+      var sub = [(m.genres || []).slice(0, 2).join(', '), m.age != null ? m.age + '+' : ''].filter(Boolean).join(' · ');
+      mBox.appendChild(card(m.url, m.posterUrl, m.title, sub));
+    });
+  }).catch(function () { empty(mBox, 'Афиша сейчас недоступна.'); });
+
+  var eBox = document.getElementById('events');
+  get('/api/events/astana').then(function (d) {
+    var list = (d.data || []).slice(0, 14);
+    if (!list.length) return empty(eBox, 'Событий пока нет.');
+    eBox.textContent = '';
+    list.forEach(function (ev) {
+      var dt = ev.date ? new Date(ev.date) : null;
+      var sub = [dt && !isNaN(dt) ? dt.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : '', ev.priceFrom ? 'от ' + ev.priceFrom + ' ₸' : ''].filter(Boolean).join(' · ');
+      eBox.appendChild(card(ev.url, ev.poster, ev.title, sub || ev.venue || ''));
+    });
+  }).catch(function () { empty(eBox, 'Афиша событий сейчас недоступна.'); });
+
+  var nBox = document.getElementById('news');
+  get('/api/news').then(function (d) {
+    var list = (d.items || []).slice(0, 6);
+    if (!list.length) return empty(nBox, 'Новостей пока нет.');
+    nBox.textContent = '';
+    list.forEach(function (n) {
+      var href = safeUrl(n.url || n.link || n.id) || APP;
+      var a = el('a', { href: href }, [el('b', { text: n.title || '' }), el('small', { text: (n.source || 'Новости') + (n.publishedAt ? ' · ' + new Date(n.publishedAt).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') })]);
+      if (/^https:/.test(href)) { a.target = '_blank'; a.rel = 'noopener'; }
+      nBox.appendChild(a);
+    });
+  }).catch(function () { empty(nBox, 'Новости сейчас недоступны.'); });
+})();
+</script>
+</body>
+</html>

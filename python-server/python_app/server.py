@@ -3185,6 +3185,8 @@ class QalaPythonHandler(BaseHTTPRequestHandler):
         clean = req_path.lstrip("/")
         dist_root = DIST_DIR.resolve()  # dist — символдық сілтеме (prebuilt-dist); барлық жерде шешілген жолды қолданамыз
         candidate = (DIST_DIR / clean).resolve()
+        if candidate.is_dir() and (candidate / "index.html").is_file():
+            candidate = candidate / "index.html"  # /app/ → app/index.html (Qala App)
         if not str(candidate).startswith(str(dist_root)) or not candidate.is_file():
             candidate = (DIST_DIR / "index.html").resolve()
 
