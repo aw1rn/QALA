@@ -60,6 +60,7 @@ import qala_telegram
 import qala_system
 import qala_wily
 import qala_music
+import qala_avtobys
 from qala_system import HttpError, QalaSystem, SystemDB
 
 ROOT_DIR = Path(os.environ.get("QALA_ROOT_DIR") or Path(__file__).resolve().parent.parent)
@@ -3421,6 +3422,9 @@ def _extra_routes(handler: "QalaPythonHandler", method: str, path: str, qs: dict
     if path.startswith("/api/music/yandex/"):
         return _music_routes(handler, method, path, qs, user)
 
+    if path.startswith("/api/avtobys/") and method == "GET":
+        return _avtobys_routes(handler, path, qs)
+
     if path == "/api/wily/connect/request" and method == "POST":
         st, data = qala_wily.request_code(str(handler._body.get("email") or ""))
         handler._send_json(st if st >= 400 else 200, data)
@@ -3487,6 +3491,46 @@ def _extra_routes(handler: "QalaPythonHandler", method: str, path: str, qs: dict
             handler._send_json(200, {"reply": reply})
         return True
     return False
+
+
+def _avtobys_routes(handler: "QalaPythonHandler", path: str, qs: dict[str, list[str]]) -> bool:
+    """Qala Avtobys: аялдамалар (OSM) және «қалай жетуге болады»."""
+    def num(key: str) -> float | None:
+        try:
+            v = float((qs.get(key) or [""])[0])
+            return v if math.isfinite(v) else None
+        except ValueError:
+            return None
+
+    def point(key: str) -> tuple[float, float] | None:
+        raw = (qs.get(key) or [""])[0]
+        try:
+            la, ln = (float(x) for x in raw.split(",", 1))
+        except ValueError:
+            return None
+        return (la, ln) if math.isfinite(la) and math.isfinite(ln) else None
+
+    if path == "/api/avtobys/near":
+        lat, lng = num("lat"), num("lng")
+        if lat is None or lng is None:
+            handler._send_json(400, {"error": "lat, lng керек"})
+            return True
+        limit = int(num("limit") or 8)
+        handler._send_json(200, {"stops": qala_avtobys.near(lat, lng, limit), "total": qala_avtobys.count(), "source": "OpenStreetMap"})
+        return True
+    if path == "/api/avtobys/stops":
+        q = (qs.get("q") or [""])[0]
+        handler._send_json(200, {"stops": qala_avtobys.search(q, int(num("limit") or 20), num("lat"), num("lng")), "total": qala_avtobys.count()})
+        return True
+    if path == "/api/avtobys/plan":
+        a, b = point("from"), point("to")
+        if not a or not b:
+            handler._send_json(400, {"error": "from=lat,lng және to=lat,lng керек"})
+            return True
+        handler._send_json(200, qala_avtobys.plan(a[0], a[1], b[0], b[1]))
+        return True
+    handler._send_json(404, {"error": "not found"})
+    return True
 
 
 def _music_routes(handler: "QalaPythonHandler", method: str, path: str, qs: dict[str, list[str]], user: Any) -> bool:
@@ -3716,6 +3760,7 @@ def bootstrap() -> None:
     qala_system.init_system(SYS_DB, ROOT_DIR)
     qala_wily.init(DATA_DIR)
     qala_music.init(DATA_DIR)
+    qala_avtobys.init(DATA_DIR)
     # Индекс адресов строится в фоне (~3 с), чтобы первый поиск был мгновенным
     threading.Thread(target=lambda: geocoder.get_geocoder(get_qalakarta_store), daemon=True).start()
     # Telegram-бот (.env: TELEGRAM_BOT_TOKEN). Токен жоқ болса — іске қосылмайды.
