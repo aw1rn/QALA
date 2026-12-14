@@ -59,6 +59,7 @@ import qala_pay
 import qala_telegram
 import qala_system
 import qala_wily
+import qala_music
 from qala_system import HttpError, QalaSystem, SystemDB
 
 ROOT_DIR = Path(os.environ.get("QALA_ROOT_DIR") or Path(__file__).resolve().parent.parent)
@@ -3417,6 +3418,9 @@ def _extra_routes(handler: "QalaPythonHandler", method: str, path: str, qs: dict
         handler._send_json(200, {"results": archive_movie_search(query), "source": "archive.org"})
         return True
 
+    if path.startswith("/api/music/yandex/"):
+        return _music_routes(handler, method, path, qs, user)
+
     if path == "/api/wily/connect/request" and method == "POST":
         st, data = qala_wily.request_code(str(handler._body.get("email") or ""))
         handler._send_json(st if st >= 400 else 200, data)
@@ -3483,6 +3487,48 @@ def _extra_routes(handler: "QalaPythonHandler", method: str, path: str, qs: dict
             handler._send_json(200, {"reply": reply})
         return True
     return False
+
+
+def _music_routes(handler: "QalaPythonHandler", method: str, path: str, qs: dict[str, list[str]], user: Any) -> bool:
+    """QALA Music: Яндекс Музыка (вход по коду/токену, «Мне нравится», поиск, «Моя волна», поток)."""
+    uid = int(user["id"])
+    sub = path[len("/api/music/yandex/"):]
+    body = handler._body
+    q = lambda k, d="": (qs.get(k) or [d])[0]  # noqa: E731
+    try:
+        if sub == "status" and method == "GET":
+            handler._send_json(200, qala_music.status(uid))
+        elif sub == "token" and method == "POST":
+            handler._send_json(200, qala_music.set_token(uid, str(body.get("token") or "")))
+        elif sub == "device/start" and method == "POST":
+            handler._send_json(200, qala_music.device_start(uid))
+        elif sub == "device/poll" and method == "POST":
+            handler._send_json(200, qala_music.device_poll(uid))
+        elif sub == "disconnect" and method == "POST":
+            qala_music.disconnect(uid)
+            handler._send_json(200, {"ok": True})
+        elif sub == "likes" and method == "GET":
+            off = int(q("offset", "0")) if q("offset", "0").isdigit() else 0
+            lim = int(q("limit", "100")) if q("limit", "100").isdigit() else 100
+            handler._send_json(200, qala_music.likes(uid, off, lim, force=q("refresh") == "1"))
+        elif sub == "search" and method == "GET":
+            handler._send_json(200, qala_music.search(uid, q("q")))
+        elif sub == "wave" and method == "GET":
+            handler._send_json(200, qala_music.wave(uid, q("after")))
+        elif sub == "like" and method == "POST":
+            handler._send_json(200, qala_music.set_like(uid, str(body.get("id") or ""), bool(body.get("liked"))))
+        elif sub.startswith("stream/") and method == "GET":
+            url = qala_music.stream_url(uid, urllib.parse.unquote(sub[len("stream/"):]))
+            handler.send_response(302)
+            handler.send_header("Location", url)
+            handler.send_header("Cache-Control", "no-store")
+            handler.send_header("Content-Length", "0")
+            handler.end_headers()
+        else:
+            handler._send_json(404, {"error": "not_found"})
+    except qala_music.MusicError as e:
+        handler._send_json(e.status, {"error": e.error, "message": e.message})
+    return True
 
 
 def _dispatch(self: "QalaPythonHandler", method: str) -> None:
@@ -3669,6 +3715,7 @@ def bootstrap() -> None:
     init_db()
     qala_system.init_system(SYS_DB, ROOT_DIR)
     qala_wily.init(DATA_DIR)
+    qala_music.init(DATA_DIR)
     # Индекс адресов строится в фоне (~3 с), чтобы первый поиск был мгновенным
     threading.Thread(target=lambda: geocoder.get_geocoder(get_qalakarta_store), daemon=True).start()
     # Telegram-бот (.env: TELEGRAM_BOT_TOKEN). Токен жоқ болса — іске қосылмайды.
